@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#020b17">
+<title>星尘成树 · 只属于你的圣诞</title>
+<link rel="preload" as="font" type="font/ttf" href="great-vibes.ttf" crossorigin>
+<link rel="stylesheet" href="style.css?v=3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ffcc73' d='M20 0L25 15L40 20L25 25L20 40L15 25L0 20L15 15Z'/%3E%3C/svg%3E">
+</head>
+<body data-view="tree">
+<svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
+<symbol id="spark" viewBox="0 0 24 24"><path d="M10 3Q11 11 18 12Q11 13 10 21Q9 13 2 12Q9 11 10 3ZM18 2v6m-3-3h6m-2 11v5m-2.5-2.5h5"/></symbol>
+<symbol id="love" viewBox="0 0 24 24"><path d="M20.8 5.9C18 3 14 4 12 7 10 4 6 3 3.2 5.9c-3.1 3.4-.7 7 1.7 9.3l7.1 6.1 7.1-6.1c2.4-2.3 4.8-5.9 1.7-9.3Z"/></symbol>
+<symbol id="photos" viewBox="0 0 24 24"><rect x="3" y="5" width="16" height="16" rx="3"/><path d="m4 17 4.5-4 3.5 3 2-1.6 4.5 4M19 2v6M16 5h6"/><circle cx="12.5" cy="10.5" r="1.4"/></symbol>
+<symbol id="hand" viewBox="0 0 24 24"><path d="M6.8 13V5q1.6-3.1 3.2 0v6-8q1.6-3.1 3.2 0v8-7q1.6-3 3.2 0v8-5.5q1.65-3 3.3 0V15c0 8-9 10-12.7 5l-5-7q-.5-3.1 2.4-2l3.1 3.2"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M11 6 8 9H3v6h5l5 4V9m4 0 5 6m0-6-5 6M13 5v2"/></symbol>
+<symbol id="music" viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.4"/><ellipse cx="17" cy="16" rx="3" ry="2.4"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><path d="M7.6 8.1a4.4 4.4 0 1 1 7 3.7Q12 13.4 12 15.2M12 19.7v.3" stroke-width="2.2"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M6 6 18 18M18 6 6 18"/></symbol>
+<symbol id="tree" viewBox="0 0 24 24"><path d="M12 2 5 11h3l-5 7h18l-5-7h3ZM12 18v4"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+</svg>
+<main id="stage" aria-label="圣诞树互动场景">
+  <canvas id="night" aria-hidden="true"></canvas>
+  <canvas id="dust" aria-hidden="true"></canvas>
+  <canvas id="lights" aria-hidden="true"></canvas>
+  <div id="memories"></div>
+</main>
+<header>
+  <div class="logo"><svg viewBox="0 0 40 48" aria-hidden="true"><path fill="currentColor" stroke="none" d="m20 0 1.9 5.4 5.8 2.1-5.8 2-1.9 5.6-2-5.6-5.6-2 5.6-2.1Z"/><path d="m15 13-6 9 11-3 12 9-26 5 14-8m5-11 5 7m-3 10 10 8-18 3-16-2 8-5m9 7v4"/></svg>星尘成树</div>
+  <nav aria-label="体验设置">
+    <button class="round" id="audio" aria-label="播放音乐" title="播放 All I Want for Christmas Is You · 从 0:48 开始" aria-pressed="false"><svg><use href="#mute"/></svg></button>
+    <button class="round" id="guide" title="玩法说明" aria-label="玩法说明"><svg><use href="#help"/></svg></button>
+    <button class="glass" id="camera" aria-pressed="false"><svg><use href="#hand"/></svg><span>开启手势</span></button>
+  </nav>
+</header>
+<div id="intro">
+  <div class="flourish"><i></i>✦<i></i></div>
+  <h1 lang="en">Merry <span>Christmas</span></h1>
+  <p>只属于你的圣诞</p>
+</div>
+<div id="actions">
+  <button class="gold" id="spread"><svg><use href="#spark"/></svg><span>散开星尘</span></button>
+  <button class="glass" id="wish"><svg><use href="#love"/></svg><span>点亮心愿</span></button>
+</div>
+<div id="albumTitle">星光相册</div>
+<div id="letter">
+  <h2 lang="en">Merry Christmas</h2>
+  <p id="message"></p>
+</div>
+<footer>
+  <div id="clue" aria-live="polite">左右拖动旋转圣诞树，轻点照片查看回忆</div>
+  <div id="credit"><svg aria-hidden="true"><use href="#spark"/></svg><span>制作人：<strong>cc</strong>和<strong>codex</strong></span></div>
+  <button class="glass" id="customize"><svg><use href="#photos"/></svg>照片与祝福</button>
+</footer>
+<aside id="tracking" hidden>
+  <video id="live" playsinline muted autoplay></video>
+  <span id="reading">正在准备…</span>
+</aside>
+<div id="pointer" hidden></div>
+<dialog id="helpDlg" aria-labelledby="helpTitle">
+  <div class="line"><h2 id="helpTitle">怎么玩</h2><button class="round" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <p>左右拖动旋转圣诞树。点「散开星尘」展开相册，轻点照片放大。点「照片与祝福」就能换上自己的回忆。</p>
+  <h3>开启手势后</h3>
+  <dl><dt>张开手掌</dt><dd>散开星尘，展开相册</dd><dt>握拳</dt><dd>收起照片，重新聚成树</dd><dt>伸出食指</dt><dd>在树前左右移动来旋转，或指向相册里的照片</dd><dt>拇指和食指捏合</dt><dd>打开指向的照片，再捏一次关闭</dd><dt>双手比心</dt><dd>两手食指尖相接，拇指尖相接，点亮祝福</dd></dl>
+  <p class="note">摄像头画面只在这台设备上处理。关闭手势即可停止摄像头。所有玩法都可以用触屏或鼠标体验。</p>
+</dialog>
+<dialog id="settings" aria-labelledby="editTitle">
+  <div class="line"><h2 id="editTitle">照片与祝福</h2><button class="round" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div id="editContent">
+    <div class="line"><h3>树上的照片</h3><small id="count"></small></div>
+    <div id="strip"></div>
+    <input type="file" id="file" accept="image/*" hidden multiple>
+    <div class="line" id="photoBtns"><button id="upload" class="glass"><svg><use href="#plus"/></svg>添加照片</button><button id="remove">移除选中照片</button></div>
+    <label for="caption">给这张照片写一句话</label>
+    <input type="text" maxlength="66" id="caption" placeholder="记下那一天">
+    <label for="greeting">点亮心愿时的祝福</label>
+    <textarea id="greeting" maxlength="90" rows="3" placeholder="写给特别的人"></textarea>
+    <p id="warning" role="status"></p>
+    <p class="note" id="privacy">照片和祝福只保存在当前浏览器。添加第一张照片时会换下示例插画。</p>
+    <button class="gold" id="save">保存到圣诞树</button>
+  </div>
+</dialog>
+<dialog id="viewer" aria-label="查看照片">
+  <div id="photocard"><img id="large" alt=""><p id="memoryLine"></p></div>
+  <div class="line">
+    <button id="previous" class="glass">上一张</button>
+    <span id="index"></span>
+    <button id="next" class="glass">下一张</button>
+    <button class="round" data-close aria-label="收起照片"><svg><use href="#close"/></svg></button>
+  </div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<audio id="soundtrack" src="noel-48.mp3" loop preload="none" playsinline></audio>
+<script src="night.js?v=3"></script><script src="postcards.js?v=3"></script>
+<script src="music.js?v=3"></script><script src="hands.js?v=3"></script>
+<script src="ornaments.js?v=3"></script><script src="fir.js?v=3"></script>
+<script src="scene.js?v=3"></script><script src="main.js?v=3"></script>
+</body>
+</html>
