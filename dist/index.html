@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#020b17">
 <title>星尘成树 · 只属于你的圣诞</title>
 <link rel="preload" as="font" type="font/ttf" href="great-vibes.ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ffcc73' d='M20 0L25 15L40 20L25 25L20 40L15 25L0 20L15 15Z'/%3E%3C/svg%3E">
 </head>
 <body data-view="tree">
@@ -79,9 +79,20 @@
     <label for="greeting">点亮心愿时的祝福</label>
     <textarea id="greeting" maxlength="90" rows="3" placeholder="写给特别的人"></textarea>
     <p id="warning" role="status"></p>
-    <p class="note" id="privacy">照片和祝福只保存在当前浏览器。添加第一张照片时会换下示例插画。</p>
+    <p class="note" id="privacy">照片和祝福保存在云端相册。添加第一张照片时会换下示例插画。</p>
     <button class="gold" id="save">保存到圣诞树</button>
+    <button class="glass" id="logout" type="button">退出管理员登录</button>
   </div>
+</dialog>
+<dialog id="adminDlg" aria-labelledby="adminTitle">
+  <div class="line"><h2 id="adminTitle">管理员登录</h2><button class="round" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <p class="note" id="adminNote">只有管理员可以上传、删除和修改照片与祝福。</p>
+  <form id="adminForm">
+    <label for="adminPassword">管理员口令</label>
+    <input type="password" id="adminPassword" maxlength="1024" autocomplete="current-password" placeholder="输入管理员口令">
+    <p id="adminWarning" role="status"></p>
+    <button class="gold" id="adminLogin" type="submit">登录</button>
+  </form>
 </dialog>
 <dialog id="viewer" aria-label="查看照片">
   <div id="photocard"><img id="large" alt=""><p id="memoryLine"></p></div>
@@ -94,9 +105,9 @@
 </dialog>
 <div id="toast" role="status" hidden></div>
 <audio id="soundtrack" src="noel-48.mp3" loop preload="none" playsinline></audio>
-<script src="night.js?v=3"></script><script src="postcards.js?v=3"></script>
-<script src="music.js?v=3"></script><script src="hands.js?v=3"></script>
-<script src="ornaments.js?v=3"></script><script src="fir.js?v=3"></script>
-<script src="scene.js?v=3"></script><script src="main.js?v=3"></script>
+<script src="night.js?v=4"></script><script src="postcards.js?v=4"></script>
+<script src="music.js?v=4"></script><script src="hands.js?v=4"></script>
+<script src="ornaments.js?v=4"></script><script src="fir.js?v=4"></script>
+<script src="scene.js?v=4"></script><script src="api.js?v=4"></script><script src="main.js?v=4"></script>
 </body>
 </html>
