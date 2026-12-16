@@ -6,6 +6,7 @@ bower_components/
 jspm_packages/
 .cache/
 .parcel-cache/
+.edgeone/
 
 # 环境变量与本地配置（可能包含密钥）
 .env

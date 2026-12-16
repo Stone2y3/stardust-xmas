@@ -1,0 +1,19 @@
+{
+  "name": "stardust-xmas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "星尘成树（Stardust Noel）互动圣诞树相册",
+  "scripts": {
+    "build": "node scripts/verify-dist.mjs",
+    "test": "node --test tests/album-helpers.test.mjs tests/album-api.test.mjs",
+    "secret": "node scripts/generate-session-secret.mjs"
+  },
+  "dependencies": {
+    "@edgeone/makers-pg": "^0.0.2",
+    "@edgeone/pages-blob": "^0.0.21"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

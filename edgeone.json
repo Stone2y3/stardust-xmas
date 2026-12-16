@@ -1,0 +1,11 @@
+{
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "nodeVersion": "22.21.1",
+  "integrations": {
+    "postgres": {
+      "migrations": "db/migrations"
+    }
+  }
+}
