@@ -83,7 +83,7 @@
   });
   const music=$("audio");
   function silence(){
-    audioOn=false;Carol.stop();icon(music,"mute");music.title="播放音乐";music.setAttribute("aria-label",music.title);music.setAttribute("aria-pressed","false");
+    audioOn=false;Carol.stop();icon(music,"mute");music.title="播放 All I Want for Christmas Is You · 八音盒版";music.setAttribute("aria-label","播放音乐");music.setAttribute("aria-pressed","false");
   }
   music.onclick=async()=>{
     if(audioOn){silence();return}
@@ -91,6 +91,7 @@
     try{
       await Carol.start();if(!audioOn)return;
       icon(music,"music");music.title="暂停音乐";music.setAttribute("aria-label",music.title);music.setAttribute("aria-pressed","true");
+      notify("♪ All I Want for Christmas Is You · 八音盒版",2100);
     }catch{silence();notify("浏览器没有开启声音，可继续使用其他功能。")}
   };
   // No user photos, messages or video frames leave the browser.

@@ -1,139 +1,146 @@
 (() => {
   'use strict';
-  // Snow on the Lake — original 6/8 miniature in D major.
-  // Each character is an eighth note. 1 is D4, 8 is D5, a is F#5.
-  const score = [
-    'D 5.8a..','A 9..5.3','B 6.5.38','G 5.3...',
-    'F 3.58.9','E a..b.9','S 8.6.5.','A 7...35',
-    'D 8..a.8','A 9.7.56','B a.9.86','G 5..3..',
-    'E 4.6.98','A 7.56.7','D 8.....','D ...5.8',
-    'G b..a.8','D c..a.9','E b.98.6','B a...56',
-    'G 8..6.4','F 5.38.a','E 9.68.9','A 7....5',
-    'D 5.8a.c','A 9..5.3','B 6.58.a','G b..a.8',
-    'E 9.6.48','A 7.59.7','D 8.....','D ......'
+  // All I Want for Christmas Is You • Mariah Carey & Walter Afanasieff
+  // Instrumental refrain. Pitches are MIDI numbers, positions in swung 12/8.
+  const beat=60/146, step=beat/3;
+  const lead=[
+    [[0,79],[2,81],[3,78],[5,79],[6,76],[8,78]],
+    [[0,75],[8,74,.47],[10,75,.56]],
+    [[0,79],[2,81],[3,78],[5,79],[6,76],[8,78]],
+    [[0,75],[9,74,.6]],
+    [[0,74],[3,76],[6,79],[9,86]],
+    [[0,84],[5,86,.66],[6,84,.8]],
+    [[0,83],[2,81],[3,79],[8,76]],
+    [[0,75],[3,81],[8,83],[10,81,.56]],
+    [[0,79],[6,74,.38],[8,79,.54],[9,81,.58]],
+    [[0,83],[5,86,.8],[6,83],[9,81]],
+    [[0,79],[6,76,.66],[8,79,.7],[9,81,.77]],
+    [[0,78],[5,76,.64],[6,74,.69],[8,71,.55],[9,74,.73]]
   ];
-  const harmony = {
-    D: [-13,-2,1,3], A: [-9,-2,0,2], B: [-8,-4,-2,1],
-    G: [-10,-3,-1,3], F: [-11,-2,1,5], E: [-12,-3,-1,2], S: [-9,-2,1,2]
-  };
-  const accents = {scatter:[8,12,17],gather:[15,12,10,8],photo:[10,15],wish:[8,10,12,15,19]};
-  const freq = n => 293.66477 * 2 ** (Math.floor((n-1)/7) + [0,2,4,5,7,9,11][(n+20)%7]/12);
-  const step = 60/56/3;
-  let ctx, bus, volume, tine, bell, wave, playing=false, timer, generation=0, beat=0, next=0;
-
-  function makeTine(f, bright) {
-    const buf = ctx.createBuffer(1, 86400, 24000);
-    const data = buf.getChannelData(0);
+  const chords=[
+    [43,50,55,59,62], [35,42,57,63,66], [40,47,55,59,64], [39,46,55,57,60],
+    [38,47,55,59,62], [40,47,56,62,64], [45,52,55,60,64], [38,45,54,60,63],
+    [43,50,55,59,62], [40,47,55,59,64], [45,52,55,60,64], [38,45,54,60,62]
+  ];
+  const cues={scatter:[74,79,83,86],photo:[83,86],gather:[86,83,81,79],wish:[79,83,86,91,95]};
+  const rate=24000, pi2=2*Math.PI, {sin,exp}=Math;
+  let ctx,volume,bank,front,left,right,playing=false,timer,serial=0,next=0,tick=0;
+  // Generate a small set of one-shot samples once. Reuse them even during camera tracking.
+  function sample(seconds,fn){
+    const sound=ctx.createBuffer(1,Math.ceil(rate*seconds),rate), data=sound.getChannelData(0);
     for(let i=0;i<data.length;i++){
-      const t=i/24000, x=t*f*Math.PI*2;
-      const s=.67*Math.sin(x)+.16*Math.sin(1.003*x)+.12*Math.sin(2.004*x)*Math.exp(-2*t)
-        +(bright?.22:.13)*Math.sin(3.992*x)*Math.exp(-4*t)+.06*Math.sin(6.77*x)*Math.exp(-18*t);
-      data[i]=s*Math.min(1,t/.006,(3.6-t)/.15)*Math.exp(-(bright?1.3:1.9)*t);
+      const t=i/rate;
+      data[i]=fn(t)*Math.min(1,t/.0025,(seconds-t)/.032);
     }
-    return buf;
+    return sound;
+  }
+  function instruments(){
+    const tone=(freq,bright)=>sample(2.45,t=>{
+      const p=t*pi2*freq;
+      return (.6*sin(p)+.22*sin(1.002*p)+.14*sin(2.001*p)*exp(-2*t)
+        +.13*sin(3.001*p)*exp(-4*t)+(bright?.23:.082)*sin(4.016*p)*exp(-5*t)
+        +.08*sin(6.48*p)*exp(-22*t))*exp(-(bright?1.85:2.45)*t);
+    });
+    let last=0;
+    const hiss=()=>{const v=Math.random()-.5,n=v-last;last=v;return n};
+    return {
+      celesta:tone(880,true),piano:tone(329.6276,false),
+      bass:sample(.79,t=>{const p=pi2*98*t;
+        return (.64*sin(p)+.32*sin(2*p)+.16*sin(3*p)+.12*sin(4*p)*exp(-9*t))*exp(-5*t)*Math.min(1,t/.013);
+      }),
+      kick:sample(.28,t=>.88*sin(pi2*(59*t+1.3*(1-exp(-59*t))))*exp(-19*t)),
+      brush:sample(.21,t=>(.63*hiss()+.26*sin(pi2*191*t)*exp(-14*t))*exp(-19*t)),
+      bells:sample(.23,t=>{
+        const s=pi2*t,early=sin(3735*s)+sin(5312*s)+sin(6528*s);
+        const late=sin(4267*s)+sin(7142*s)+sin(2981*s);
+        return (.115*early+.105*late*Math.min(1,t/.024)+.44*hiss())*exp(-19*t);
+      })
+    };
   }
   function setup(){
-    volume=ctx.createGain();
-    volume.gain.value=0;
-    volume.connect(ctx.destination);
-    bus=ctx.createGain();
-    bus.connect(volume);
-    const hall=ctx.createConvolver(), send=ctx.createGain();
-    const ir=ctx.createBuffer(2,Math.ceil(ctx.sampleRate*2.8),ctx.sampleRate);
-    for(let k=0;k<2;k++){
-      let noise=0;
-      const data=ir.getChannelData(k);
-      for(let i=Math.floor(.027*ctx.sampleRate);i<data.length;i++){
-        noise=.67*noise+.33*(Math.random()*2-1);
-        data[i]=noise*(1-i/data.length)**3;
-      }
+    bank=instruments();
+    volume=ctx.createGain();volume.gain.value=0;volume.connect(ctx.destination);
+    const room=ctx.createDelay(.4),wet=ctx.createGain(),low=ctx.createBiquadFilter();
+    room.delayTime.value=beat*.57;wet.gain.value=.106;low.frequency.value=2800;
+    room.connect(low).connect(wet).connect(volume);
+    function channel(pan){
+      const out=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain();
+      if(out.pan)out.pan.value=pan;
+      out.connect(volume);out.connect(room);
+      return out;
     }
-    hall.buffer=ir;
-    send.gain.value=.38;
-    bus.connect(hall).connect(send).connect(volume);
-    wave=ctx.createPeriodicWave(new Float32Array(5),new Float32Array([0,1,.21,.08,.03]));
-    tine=makeTine(440,false);
-    bell=makeTine(880,true);
+    front=channel(.04);left=channel(-.31);right=channel(.36);
   }
-  function place(source, gain, pan){
-    source.connect(gain);
-    if(!ctx.createStereoPanner) return gain.connect(bus);
-    const position=ctx.createStereoPanner();
-    position.pan.value=pan;
-    gain.connect(position).connect(bus);
+  function play(name,semi,time,amp,dest=front,hold=0){
+    const node=ctx.createBufferSource(),ampNode=ctx.createGain(),p=ampNode.gain;
+    node.buffer=bank[name];node.playbackRate.value=2**(semi/12);p.value=amp;
+    if(hold){
+      p.setValueAtTime(amp,time+hold);
+      p.linearRampToValueAtTime(0,time+hold+.065);
+    }
+    node.connect(ampNode).connect(dest);node.start(time);
+    if(hold)node.stop(time+hold+.07);
   }
-  function strike(note, time, velocity, pan, high=false){
-    const source=ctx.createBufferSource(), gain=ctx.createGain();
-    source.buffer=high?bell:tine;
-    source.playbackRate.value=freq(note)/(high?880:440);
-    gain.gain.value=velocity;
-    place(source,gain,pan);
-    source.start(time);
-  }
-  function sustain(note,time,pan,bass){
-    const osc=ctx.createOscillator(), gain=ctx.createGain();
-    osc.setPeriodicWave(wave);
-    osc.frequency.value=freq(note);
-    osc.detune.value=pan*4;
-    const level=gain.gain;
-    level.setValueAtTime(0,time);
-    level.linearRampToValueAtTime(bass?.093:.035,time+(bass?.09:.58));
-    level.linearRampToValueAtTime(bass?.06:.024,time+step*5);
-    level.linearRampToValueAtTime(0,time+step*(bass?6.2:7.9));
-    place(osc,gain,pan);
-    osc.start(time);
-    osc.stop(time+step*8);
+  function arrange(bar,s,t){
+    const i=bar%12,alt=bar>=12;
+    const [bass,fifth,a,b,c]=chords[i],backbeat=s===3||s===9;
+    const pause=i===7&&s>=6;
+    for(const [offset,n,weight=1] of lead[i]){
+      if(s!==offset)continue;
+      const accent=weight*(s%3===0?1:.87);
+      play('celesta',n-81,t,.205*accent);
+      play('piano',n-12-64,t+.008,.133*accent,left);
+      if(alt&&!s)play('celesta',n-69,t+.019,.046*accent,right);
+    }
+    if(pause)return;
+    if(!s||s===6){
+      play('kick',0,t,.071);
+      play('bass',(!s?bass:fifth)-43,t,.144,front,.6);
+      if(!s)[a,b,c].forEach((n,k)=>play('piano',n-64,t+.013*k,.061,left,.68));
+    }
+    if(backbeat){
+      play('brush',0,t+.007,.069);
+      [b,c].forEach((n,k)=>play('piano',n-64,t+.01+k*.006,.052,left,.16));
+    }
+    if(s%3!==1)play('bells',s%3?1.4:0,t+.004,s%3?.026:backbeat?.064:.049,right);
+    if(s===2||s===5||s===8||s===11){
+      const n=[a,b,c,b][(s-2)/3];
+      play('piano',n-64,t,.041,right,.135);
+      if(alt||i===1||i===3||i===5||i>7)play('celesta',n+12-81,t+.009,.036,right,.29);
+    }
+    if(s===9&&alt)play('bass',chords[(i+1)%12][0]-42,t,.057,front,.25);
   }
   function schedule(){
-    if(!playing) return;
-    next=Math.max(next,ctx.currentTime+.035);
-    while(next<ctx.currentTime+.42){
-      const bar=Math.floor(beat/6), i=beat%6, phrase=score[bar];
-      const notes=harmony[phrase[0]], key=phrase[i+2];
-      const t=next+[0,.01,.014,-.005,.006,.016][i]+Math.random()*.007;
-      if(i===0) notes.forEach((n,j)=>sustain(n,t+j*.012,[0,-.47,.38,-.12][j],j===0));
-      if(key!=='.'){
-        const n=parseInt(key,16);
-        strike(n,t,.21*[1,.7,.78,.9,.72,.75][i],.12);
-        if(bar%4===0 && i===0) strike(n+7,t+.019,.044,.52,true);
-      }
-      if((i===1 || i===4 || (i===3 && bar%2===0)) && bar!==31){
-        strike(notes[i===1?1:i===3?3:2],t+.016,.063,-.36);
-      }
-      if(bar%8===6 && i===4) strike(12,t+.03,.057,-.4,true);
-      beat=(beat+1)%(score.length*6);
-      next+=step*(1+.016*Math.sin(beat*Math.PI/12)+(bar%8===7?.055:0));
+    if(!playing)return;
+    next=Math.max(next,ctx.currentTime+.022);
+    while(next<ctx.currentTime+.58){
+      arrange(Math.floor(tick/12),tick%12,next);
+      tick=(tick+1)%(lead.length*24);next+=step;
     }
   }
   async function start(){
-    const ticket=++generation;
+    const id=++serial;
     if(!ctx){
       const Audio=window.AudioContext||window.webkitAudioContext;
-      if(!Audio) throw new Error('当前浏览器不支持音乐播放');
+      if(!Audio)throw Error('此浏览器不支持音乐播放');
       ctx=new Audio();
     }
     await ctx.resume();
-    if(ticket!==generation || playing) return;
-    if(!tine) setup();
-    volume.gain.setTargetAtTime(.88,ctx.currentTime,.055);
-    playing=true;
-    schedule();
-    timer=setInterval(schedule,105);
+    if(id!==serial||playing)return;
+    if(!bank)setup();
+    volume.gain.setTargetAtTime(.92,ctx.currentTime,.017);
+    playing=true;schedule();timer=setInterval(schedule,110);
   }
   function stop(){
-    const ticket=++generation;
-    playing=false;
-    clearInterval(timer);
-    if(!ctx) return;
-    if(volume) volume.gain.setTargetAtTime(0,ctx.currentTime,.036);
-    setTimeout(()=>{
-      if(ticket===generation) ctx.suspend().catch(()=>{});
-    },210);
+    const id=++serial;
+    playing=false;clearInterval(timer);
+    if(!ctx)return;
+    if(volume)volume.gain.setTargetAtTime(0,ctx.currentTime,.025);
+    setTimeout(()=>{if(id===serial)ctx.suspend().catch(()=>{})},155);
   }
   function chime(name){
-    if(!playing || ctx.state!=='running' || !Array.isArray(accents[name])) return;
-    const time=ctx.currentTime+.012;
-    accents[name].forEach((n,i)=>strike(n,time+i*(name==='wish'?.125:.083),.116-i*.011,(i-1)*.18,true));
+    if(!playing||ctx.state!=='running'||!Array.isArray(cues[name]))return;
+    cues[name].forEach((n,k)=>play('celesta',n-81,ctx.currentTime+.012+k*.081,.073-k*.006,right));
   }
   window.Carol={start,stop,chime};
 })();

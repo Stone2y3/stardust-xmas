@@ -117,4 +117,25 @@ body:not([data-view=wish]) #letter p{pointer-events:none}
 @media(max-width:680px) and (orientation:landscape){#actions button{padding:0 9px;gap:4px}#actions svg{width:17px}#customize{font-size:0;width:46px;padding:0;gap:0}.logo{font-size:16px}}
 @media(min-width:761px) and (max-width:950px) and (orientation:landscape){#tracking{width:104px}}
 @media(max-height:460px) and (orientation:landscape){#tracking{width:66px}#reading{font-size:12px}#letter{top:47%}}
+#toast{pointer-events:none}
+#credit{position:absolute;left:0;letter-spacing:.045em;font:400 14px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;color:#f6dfb1;white-space:nowrap;pointer-events:none;text-shadow:0 1px 6px #020b17}
+@media(min-aspect-ratio:10/11) and (orientation:landscape){
+  #tracking{bottom:max(75px,calc(4.2vh + 52px));width:min(12vw,138px)}
+}
+@media(max-height:580px) and (orientation:landscape){
+  #tracking{bottom:8px;left:calc(var(--margin) + 148px);width:72px}
+  #credit{font-size:13px}
+}
+@media(max-width:760px) and (orientation:landscape){
+  #clue{display:none}
+  #tracking{bottom:auto;top:70px;left:auto;right:12px;width:68px}
+}
+@media(max-aspect-ratio:10/11),(max-width:760px) and (orientation:portrait){
+  footer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 5px}
+  #credit,#clue{position:static;grid-column:1;font-size:13px;max-width:100%;text-align:left}
+  #credit{grid-row:2;align-self:start}
+  #clue{grid-row:1;align-self:end;white-space:normal;letter-spacing:0;line-height:1.25}
+  #customize{grid-row:1/3;grid-column:2}
+}
+@media(max-width:355px) and (orientation:portrait){#clue{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
