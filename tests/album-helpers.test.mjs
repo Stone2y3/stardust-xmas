@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
+import defaultHandler, {
   AlbumHttpError,
   DEFAULT_GREETING,
   LIMITS,
@@ -98,6 +98,14 @@ test("cookie helpers produce secure admin cookies", () => {
 test("health endpoint is public", async () => {
   const handler = createHandler({ logger: quietLogger });
   const response = await handler(contextFor("https://example.com/api/health", {}, {}));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true });
+});
+
+test("the module default export is an EdgeOne-callable request handler", async () => {
+  const response = await defaultHandler(
+    contextFor("https://example.com/api/health", {}, {})
+  );
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true });
 });

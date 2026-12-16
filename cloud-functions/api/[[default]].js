@@ -890,4 +890,10 @@ export function createHandler(options = {}) {
   };
 }
 
-export default createHandler();
+// EdgeOne 的入口文件识别要求显式导出 Function Handler（不能只导出 createHandler() 的返回值），
+// 否则该文件会被当作辅助模块，不会注册 /api/* 路由。
+const defaultHandler = createHandler();
+
+export default async function onRequest(context) {
+  return defaultHandler(context);
+}
