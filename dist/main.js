@@ -34,7 +34,7 @@
     $("spread").querySelector("span").textContent=v==="tree"?"散开星尘":"聚成圣诞树";
     icon($("spread"),v==="tree"?"spark":"tree");
     $("memories").inert=v==="wish";
-    hintText();Carol.chime(({tree:"gather",wish:"wish",album:"scatter"})[v]);
+    hintText();
   }
   $("spread").onclick=()=>change(mode==="tree"?"album":"tree");
   $("wish").onclick=()=>change("wish");
@@ -67,7 +67,6 @@
     $("index").textContent=(current+1)+" / "+images.length;
     $("previous").hidden=$("next").hidden=images.length<2;
     if(!viewer.open)viewer.showModal();
-    Carol.chime("photo");
   }
   $("previous").onclick=()=>show(current-1);
   $("next").onclick=()=>show(current+1);
@@ -83,7 +82,7 @@
   });
   const music=$("audio");
   function silence(){
-    audioOn=false;Carol.stop();icon(music,"mute");music.title="播放 All I Want for Christmas Is You · 八音盒版";music.setAttribute("aria-label","播放音乐");music.setAttribute("aria-pressed","false");
+    audioOn=false;Carol.stop();icon(music,"mute");music.title="播放 All I Want for Christmas Is You · 从 0:48 开始";music.setAttribute("aria-label","播放音乐");music.setAttribute("aria-pressed","false");
   }
   music.onclick=async()=>{
     if(audioOn){silence();return}
@@ -91,9 +90,10 @@
     try{
       await Carol.start();if(!audioOn)return;
       icon(music,"music");music.title="暂停音乐";music.setAttribute("aria-label",music.title);music.setAttribute("aria-pressed","true");
-      notify("♪ All I Want for Christmas Is You · 八音盒版",2100);
-    }catch{silence();notify("浏览器没有开启声音，可继续使用其他功能。")}
+      notify("♪ All I Want for Christmas Is You",2100);
+    }catch(e){if(e.name==="AbortError")return;silence();notify("音乐暂时无法播放，请重试。")}
   };
+  $("soundtrack").addEventListener("pause",()=>{if(audioOn&&$("soundtrack").paused)silence()});
   // No user photos, messages or video frames leave the browser.
   async function store(value){
     const db=await new Promise((resolve,reject)=>{

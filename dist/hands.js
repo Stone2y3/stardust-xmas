@@ -154,7 +154,7 @@
     function frame() {
       if (active !== job) return;
       const now = performance.now();
-      if (!document.hidden && now >= next && video.readyState >= 2 &&
+      if (!document.hidden && !window.Forest?.dragging && now >= next && video.readyState >= 2 &&
           video.videoWidth && video.videoHeight && video.currentTime !== previousTime) {
         previousTime = video.currentTime;
         let hands;

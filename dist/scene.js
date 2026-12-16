@@ -24,33 +24,43 @@
     p.hx*=shrink;p.hy*=shrink;
     stars.push(p);return p;
   }
-  // Layered boughs grow from the trunk in golden-angle spirals.
-  for(let k=0;k<9;k++){
-    const count=10+k*3;
-    for(let j=0;j<count;j++){
-      const a=(j+rand()*.35)*tau/count+k*2.4;
-      let t=.148+k*.101+rand()*.027,r=(.073+.043*k)*(.88+.14*rand());
-      for(let n=0;n<39;n++){
-        const v=rand()**.63;
-        const l=t-(.06+.11*t)*(1-v**1.65)+(rand()-.5)*.04;
-        const p=particle(l,r*v,a+(rand()-.5)*(.32-.14*v),rand()<.61?0:rand()<.87?1:2,
-          .7+rand()**3*2.15,.4+.52*rand());
-        if(n===1&&j%3===0)balls.push({x:p.x,y:p.y,z:p.z,rad:.007+rand()*.012,tint:rand()<.55});
-      }
+  const fir=window.makeFir(),textures=window.makeOrnamentAtlas();
+  // Keep the light on the needles, letting the interior of the tree stay darker.
+  for(const [y,r,a] of fir.ends){
+    for(let j=0;j<23;j++){
+      const v=.62+.4*rand();
+      particle(y-(1-v)*(.18+y*.07)+(rand()-.48)*.047,r*v,a+(rand()-.5)*.26,
+        j%4===0?2:j%3?1:0,.65+rand()**2*1.8,.39+.43*rand());
     }
   }
-  for(let i=0;i<2280;i++){
-    const t=.046+rand()**.67*.92;
-    particle(t,(.015+t*.404)*(.24+.82*rand()),rand()*tau,i%16===0?6:i%4?3:4,1.4+rand()**5*5,.6+rand()*.39);
+  for(let i=0;i<1120;i++){
+    const t=.06+rand()**.72*.882;
+    particle(t,(.028+t*.414)*(.49+.54*rand()),rand()*tau,i%23===0?6:i%4?3:4,1.35+rand()**4*5.1,.71+rand()*.28);
   }
-  for(let j=0;j<1710;j++){
-    const v=j/1710,r=.024+v*.412;
-    particle(.042+v*.93+(rand()-.5)*.022,r+rand()*.015,
-      .56+tau*(v*3.67+.38*Math.sqrt(v))+(rand()-.5)*.051,j%5===0?5:j%4?3:4,1.1+rand()**2*3.7,.8);
+  // A winding string, edged with pinpricks of light and a larger bulb every few links.
+  for(let i=0;i<1280;i++){
+    const v=i/1280,t=.057+v*.89,a=.59+tau*(v*3.98+.24*Math.sqrt(v));
+    const r=.027+v*.408;
+    const f=particle(t+.019*(1-Math.cos(3*a))*v+(rand()-.5)*.006,r+(rand()-.5)*.008,a,
+      i%14===0?5:i%3?3:4,i%14===0?10.2:1.25+rand()**2*1.58,i%14===0?1:.92);
+    f.string=true;
   }
-  for(let i=0;i<125;i++){
-    const t=.08+rand()**.65*.885;
-    particle(t,(.022+.407*t)*(.84+rand()*.21),rand()*tau,i%5?4:6,7+rand()**2*14,1);
+  for(let i=0;i<83;i++){
+    const t=.094+rand()**.71*.836;
+    particle(t,(.029+.407*t)*(.92+rand()*.18),rand()*tau, i%4?4:6,7+rand()**2*11,.92);
+  }
+  // Attach each ornament to a different bough, leaving space around the photographs.
+  const tiers=[[.172,4],[.27,6],[.374,8],[.495,10],[.602,11],[.712,13],[.826,14],[.918,15]];
+  for(let k=0;k<tiers.length;k++){
+    let [y,n]=tiers[k];
+    for(let j=0;j<n;j++){
+      let a=tau*j/n+2.405*k+(rand()-.5)*.12;
+      let t=y+.041*(rand()-.5),r=(.015+.406*t)*(.87+rand()*.143);
+      const bow=(k===1&&j===4)||(k===3&&j===4)||(k===4&&j===3)||(k===6&&j===9)||(k===5&&j===7);
+      const style=bow?3:(j+k*2)%5===4?2:(j+k)%2;
+      const rad=bow?.044:(.015+.014*t)*(.86+.26*rand());
+      balls.push({x:r*sin(a),y:t,z:r*cos(a),r,rad,style});
+    }
   }
   for(let i=0;i<460;i++)snow.push([rand(),rand(),rand()**3,rand()*tau]);
   for(let i=0;i<630;i++)ground.push([rand()+rand()-1,rand()**1.8,rand(),rand()]);
@@ -62,7 +72,7 @@
     g.fillStyle=a;g.fillRect(0,0,40,40);return v;
   });
   // Upload the static tree just once. Each frame only changes the transform uniforms.
-  let ctx,gl,loc;
+  let ctx,gl,loc,points,pointBuffer,attribs;
   const starData=new Float32Array(stars.length*15);
   for(let i=0;i<stars.length;i++){
     const p=stars[i];
@@ -70,9 +80,10 @@
       p.f,p.tint,p.radius>8&&p.phase<1.87?p.phase+1:0],i*15);
   }
   function initDraw(){
-    gl=dust.getContext("webgl",{alpha:true,antialias:false,depth:false,preserveDrawingBuffer:false});
+    gl=dust.getContext("webgl",{alpha:true,antialias:false,depth:true,preserveDrawingBuffer:false});
     if(!gl){ctx=dust.getContext("2d");return}
-    const p=gl.createProgram();
+    fir.init(gl);
+    const p=points=gl.createProgram();
     function shader(kind,src){
       const id=gl.createShader(kind);gl.shaderSource(id,src);gl.compileShader(id);
       if(!gl.getShaderParameter(id,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(id));
@@ -90,9 +101,10 @@
         vec2 pos=tree.xy+tree.z*vec2((pose.x*branch.x+pose.y*branch.z)*q,(branch.y-.48)*q+.48+.038*z);
         float f=seed.x;
         float wave=sin(anim.x*2.3+f);
-        float g=tint.a*(.82+.18*wave)*(.68+.99*z);
+        float g=tint.a*(.83+.17*wave)*(.73+.99*z);
         float scatter=pose.z, wish=pose.w;
         float fade=min(1.,scatter+wish);
+        g*=mix(.17+.83*smoothstep(-.044,.04,z),1.,fade);
         if(anim.y<1.) pos=mix(tree.xy+tree.z*vec2(.85*offsets.x,.64*(offsets.y+.5)),pos,anim.y);
         if(scatter>.001){
           vec2 s=mat2(spin.x,spin.y,-spin.y,spin.x)*offsets.xy;
@@ -107,7 +119,7 @@
           g*=1.-.34*wish;
         }
         gl_Position=vec4((pos/screen.xy*2.-1.)*vec2(1.,-1.),0.,1.);
-        float diam=branch.w*tree.w*(branch.w>6.?2.15:2.7)*(1.43-.26*fade);
+        float diam=branch.w*tree.w*(branch.w>6.?2.4:2.95)*(1.29-.12*fade);
         gl_PointSize=max(1.,diam*screen.z);
         ray=seed.z>0.?(.44+.2*sin(anim.x*2.1+seed.z-1.)):0.;
         rgba=vec4(color,g*anim.z*1.15);
@@ -127,9 +139,12 @@
     gl.linkProgram(p);
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
     gl.useProgram(p);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
-    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,starData,gl.STATIC_DRAW);
+    pointBuffer=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,pointBuffer);gl.bufferData(gl.ARRAY_BUFFER,starData,gl.STATIC_DRAW);
+    attribs=[];
     for(const [name,n,off] of [["branch",4,0],["offsets",4,16],["tint",4,32],["seed",3,48]]){
       const a=gl.getAttribLocation(p,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,60,off);
+      attribs.push([a,n,off]);
     }
     loc={};
     for(const key of ["screen","tree","pose","anim","spin"])loc[key]=gl.getUniformLocation(p,key);
@@ -143,7 +158,11 @@
     else ctx.drawImage(sprites[i],x-s/2,y-s/2,s,s);
   }
   function paintGPU(ca,sa,sp,he,intro,alpha,unit,cs,ss){
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const open=clamp(1-1.45*(sp+he))*ease(clamp((intro-.35)/.65));
+    fir.paint(gl,w,h,cx,top,size,ca,sa,open);
+    gl.useProgram(points);gl.bindBuffer(gl.ARRAY_BUFFER,pointBuffer);
+    for(const [a,n,off] of attribs)gl.vertexAttribPointer(a,n,gl.FLOAT,false,60,off);
     gl.uniform4f(loc.pose,ca,sa,sp,he);
     gl.uniform4f(loc.anim,time,intro,alpha,heartSize);
     gl.uniform4f(loc.spin,cs,ss,0,0);
@@ -152,13 +171,7 @@
   // Rasterize the stationary lake reflections and ornaments at resize time.
   let reflections, baubles,reflectRatio;
   function precalculate(unit){
-    baubles=[true,false].map(tint=>{
-      const el=document.createElement("canvas");el.width=el.height=96;
-      const g=el.getContext("2d"),fill=g.createRadialGradient(30,26,0,48,48,48);
-      fill.addColorStop(0,"#fff7bd");fill.addColorStop(.25,tint?"#ff9180":"#ffd875");
-      fill.addColorStop(.75,tint?"#bb2320":"#b96a15");fill.addColorStop(1,tint?"#6e0e16":"#754012");
-      g.fillStyle=fill;g.beginPath();g.arc(48,48,48,0,tau);g.fill();return el;
-    });
+    baubles=textures;
     reflectRatio=min(dpr,1.5);
     reflections=document.createElement("canvas");reflections.width=Math.ceil(size*1.4*reflectRatio);
     reflections.height=Math.ceil(.27*size*reflectRatio);
@@ -200,14 +213,14 @@
   function resize(){
     w=W.clientWidth;h=W.clientHeight;sml=mobile.matches;
     if(!w||!h)return;
-    dpr=min(window.devicePixelRatio||1,sml?1.7:1.5,Math.sqrt(2250000/(w*h)));
+    dpr=min(window.devicePixelRatio||1,sml?1.7:1.5,Math.sqrt((ctx?1190000:2050000)/(w*h)));
     cx=w*(sml?.5:.671);
     const startY=sml?h*.285:max(87,h*.16),endY=sml?h-164:h*.815;
     size=min(endY-startY,w*(sml?1.03:.535));
     size=max(size,110);top=(startY+endY-size)/2;base=top+size;
     heartSize=min(w*.375,h*.275);
     c=setup(front,dpr);
-    if(ctx)ctx=setup(dust,dpr);else{
+    if(ctx)ctx=setup(dust,min(dpr,1.16,Math.sqrt(720000/(w*h))));else{
       dust.width=Math.round(w*dpr);dust.height=Math.round(h*dpr);
       gl.viewport(0,0,dust.width,dust.height);gl.uniform4f(loc.screen,w,h,dpr,0);
       gl.uniform4f(loc.tree,cx,top,size,max(.7,size/470));
@@ -294,10 +307,11 @@
     requestAnimationFrame(frame);
     if(!w||!h||document.hidden)return;
     const active=moving||abs(speed)>.008||abs(turn-angle)>.001||now-lastAction<1150||now-start<1550;
-    if(!active&&now-last<(calm?120:31))return;
+    if(!active&&calm&&now-last<120)return;
     const dt=min(.066,(now-last)*.001);last=now;
-    if(ctx&&active&&now-start>2000){
-      slow=clamp(slow+(dt>.027?.08:-.015));quality=slow>.48?.42:.72;
+    if(ctx){
+      if(active&&now-start>1700)slow=clamp(slow+(dt>.026?.06:-.012));
+      quality=slow>.5?.36:.56;
     }
     if(!calm)time+=dt;
     if(moving){
@@ -327,14 +341,17 @@
     c.clearRect(0,0,w,h);
     if(gl)paintGPU(ca,sa,sp,he,intro,alpha,unit,cs,ss);
     else {
-    ctx.globalCompositeOperation="lighter";ctx.clearRect(0,0,w,h);
+    ctx.clearRect(0,0,w,h);
+    fir.canvas(ctx,cx,top,size,ca,sa,clamp(1-1.45*out)*ease(clamp((intro-.35)/.65)));
+    ctx.globalCompositeOperation="lighter";
     for(let i=0;i<stars.length;i++){
       const p=stars[i];
-      if(i%100>quality*100&&p.radius<4)continue;
+      if(i*71%100>quality*100&&p.radius<4&&(!p.string||quality<.45))continue;
       const z=ca*p.z-sa*p.x,perspective=3.55/(3.55-z);
+      if(z<-.018&&intro===1&&out<.015&&p.radius<6)continue;
       let x=cx+size*(ca*p.x+sa*p.z)*perspective;
       let y=top+size*((p.y-.48)*perspective+.48+z*.038);
-      let lum=p.alpha*(.82+.18*sin(time*2.3+p.f))*(.68+z*.99);
+      let lum=p.alpha*(.82+.18*sin(time*2.3+p.f))*(.68+z*.99)*mix(.17+.83*clamp((z+.044)/.084),1,out);
       let d=p.radius*unit*(p.radius>6?2.15:2.7);
       let tone=p.tint;
       if(intro<1){
@@ -364,18 +381,20 @@
     if(out<.99){
       for(const p of balls){
         const z=ca*p.z-sa*p.x;
-        if(z<.024)continue;
+        if(z<-.015)continue;
         const q=3.55/(3.55-z);
-        const x=cx+size*(ca*p.x+sa*p.z)*q,y=top+size*((p.y-.48)*q+.48+z*.038),r=p.rad*size;
-        c.drawImage(baubles[p.tint?0:1],x-r,y-r,r*2,r*2);
+        const x=cx+size*(ca*p.x+sa*p.z)*q,y=top+size*((p.y-.48)*q+.48+z*.038),r=p.rad*size*q;
+        c.globalAlpha=(1-out)*alpha*ease(clamp((z+.015)/(.012+p.r*.32)));
+        c.drawImage(baubles[p.style],x-r,y-r,r*2,r*2);
       }
+      c.globalAlpha=(1-out)*alpha;
       glow(cx,base+size*.057,size*.62,"#fbc86229",.1);
       c.drawImage(reflections,cx-.7*size,base-.07*size,reflections.width/reflectRatio,reflections.height/reflectRatio);
     }
     c.globalAlpha=1-out;
     crown(cx,top+size*.014,unit*(34+sin(time*2)*1.3));
     c.globalAlpha=1;
-    const flakes=min(snow.length,Math.ceil(w*h/2200)+70);
+    const flakes=min(ctx?165:snow.length,Math.ceil(w*h/2200)+70);
     for(let i=0;i<flakes;i++){
       const [x,y,z,f]=snow[i];
       const u=(x*w+cos(f+time*(.32+z*.12))*12+time*5)%w,v=(y*h+time*(8+z*30))%h;
@@ -430,7 +449,7 @@
     const amt=dx*(e.deltaMode===1?16:e.deltaMode===2?w:1);
     turn=angle-=amt*3.1/max(300,size);speed=0;lastAction=performance.now();
   },{passive:false});
-  window.Forest={hang,mode(v){
+  window.Forest={hang,get dragging(){return moving&&dragged},mode(v){
     view=v;lastAction=performance.now();speed=0;moving=false;pointer=null;dragged=false;
     if(v==="wish")burstTime=time+.4;
   },turn(amount){if(!moving){speed=0;turn+=amount;lastAction=performance.now()}}};
