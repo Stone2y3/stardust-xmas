@@ -1,0 +1,42 @@
+# 说明：dist/ 是网站部署目录，必须保留在版本库中，请勿忽略。
+
+# 依赖与包管理缓存
+node_modules/
+bower_components/
+jspm_packages/
+.cache/
+.parcel-cache/
+
+# 环境变量与本地配置（可能包含密钥）
+.env
+.env.*
+!.env.example
+*.local
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tmp
+*.temp
+
+# 测试与覆盖率产物
+coverage/
+.nyc_output/
+
+# 本地证书与密钥
+*.pem
+*.key
+*.p12
+*.pfx
+
+# 操作系统与编辑器
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
