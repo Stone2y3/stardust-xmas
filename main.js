@@ -121,15 +121,17 @@
     }));
     $("count").textContent=custom?custom+" / "+limit:"示例插画";
     $("remove").disabled=!custom;$("upload").disabled=custom===limit;
-    $("privacy").textContent="照片和祝福只保存在当前浏览器。"+(custom?"移除全部照片后会恢复示例插画。":"添加第一张照片时会换下示例插画。");
-    caption.value=entries[pick].caption;caption.disabled=!custom;
+    $("privacy").textContent="请谨慎选择要上传的照片：接入云端相册后，照片和祝福将被所有访问者看到；当前预览版仍只保存在你的浏览器中。"+(custom?"移除全部照片后会恢复示例插画。":"添加第一张照片时会换下示例插画。");
+    caption.value=custom?entries[pick].caption:(editing.pendingCaption||"");
+    caption.disabled=false;
+    caption.placeholder=custom?"记下那一天":"可先写下想说的话，添加照片后会填到第一张照片上";
   }
   $("customize").onclick=()=>{
-    editVersion++;pick=0;editing={photos:saved.photos.map(x=>({...x})),greeting:saved.greeting};
+    editVersion++;pick=0;editing={photos:saved.photos.map(x=>({...x})),greeting:saved.greeting,pendingCaption:""};
     $("warning").textContent="";$("greeting").value=editing.greeting;
     $("save").disabled=false;editor();settings.showModal();settings.scrollTop=0;
   };
-  caption.oninput=()=>{if(editing.photos[pick])editing.photos[pick].caption=caption.value};
+  caption.oninput=()=>{if(editing.photos[pick])editing.photos[pick].caption=caption.value;else editing.pendingCaption=caption.value};
   $("remove").onclick=()=>{editing.photos.splice(pick,1);editor()};
   $("upload").onclick=()=>file.click();
   async function compress(f){
@@ -153,7 +155,9 @@
     for(const f of files.slice(0,space)){
       try{
         const src=await compress(f);if(job!==editVersion)return;
-        editing.photos.push({src,caption:""});pick=editing.photos.length-1;
+        const first=editing.photos.length===0,pending=first?(editing.pendingCaption||"").trim():"";
+        editing.photos.push({src,caption:pending});if(first)editing.pendingCaption="";
+        pick=editing.photos.length-1;
       }catch{failed++}
     }
     if(job!==editVersion)return;
@@ -162,7 +166,7 @@
   };
   $("save").onclick=async()=>{
     $("save").disabled=true;editing.greeting=$("greeting").value.trim()||greeting;
-    saved=editing;render();settings.close();change("tree");
+    saved={photos:editing.photos,greeting:editing.greeting};render();settings.close();change("tree");
     try{await store(saved);notify("已保存在当前浏览器",2100)}
     catch{notify("浏览器没有保存成功。照片和祝福只在本次打开时可用。")}
   };
