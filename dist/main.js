@@ -142,13 +142,15 @@
     }));
     $("count").textContent=custom?custom+" / "+album.limit:"示例插画";
     $("remove").disabled=!custom||saving;$("upload").disabled=custom>=album.limit||saving;
-    $("privacy").textContent="照片和祝福保存在云端相册。"+(custom?"移除全部照片后会恢复示例插画。":"添加第一张照片时会换下示例插画。");
-    caption.value=entries[pick].caption;caption.disabled=!custom||saving;
+    $("privacy").textContent="请谨慎选择要上传的照片：上传后，你的照片和祝福将被所有访问者看到。"+(custom?"移除全部照片后会恢复示例插画。":"添加第一张照片时会换下示例插画。");
+    caption.value=custom?entries[pick].caption:(editing.pendingCaption||"");
+    caption.disabled=saving;
+    caption.placeholder=custom?"记下那一天":"可先写下想说的话，添加照片后会填到第一张照片上";
     $("greeting").disabled=saving;$("logout").disabled=saving;$("save").disabled=saving;
     if(!saving)$("save").textContent="保存到圣诞树";
   }
   function openSettings(){
-    editVersion++;pick=0;editing={photos:album.photos.map(x=>({...x,isNew:false})),greeting:album.greeting};
+    editVersion++;pick=0;editing={photos:album.photos.map(x=>({...x,isNew:false})),greeting:album.greeting,pendingCaption:""};
     $("warning").textContent="";$("greeting").value=editing.greeting;
     editor();settings.showModal();settings.scrollTop=0;
   }
@@ -197,7 +199,7 @@
     $("save").textContent=on?"正在保存…":"保存到圣诞树";
     settings.querySelector("[data-close]").disabled=on;
   }
-  caption.oninput=()=>{if(editing&&editing.photos[pick])editing.photos[pick].caption=caption.value};
+  caption.oninput=()=>{if(editing&&editing.photos[pick])editing.photos[pick].caption=caption.value;else if(editing)editing.pendingCaption=caption.value};
   $("remove").onclick=()=>{
     if(saving||!editing)return;
     editing.photos.splice(pick,1);editor();
@@ -226,7 +228,9 @@
     for(const f of files.slice(0,space)){
       try{
         const src=await compress(f);if(job!==editVersion)return;
-        editing.photos.push({id:newId(),src,caption:"",isNew:true});pick=editing.photos.length-1;
+        const first=editing.photos.length===0,pending=first?(editing.pendingCaption||"").trim():"";
+        editing.photos.push({id:newId(),src,caption:pending,isNew:true});if(first)editing.pendingCaption="";
+        pick=editing.photos.length-1;
       }catch{failed++}
     }
     if(job!==editVersion)return;
