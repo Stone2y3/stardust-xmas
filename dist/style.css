@@ -65,9 +65,10 @@ dialog p,dd{color:#e0edeb}dialog p{margin:14px 0}
 dl{display:grid;grid-template-columns:auto 1fr;gap:14px 22px}dt{color:var(--gold)}dd{margin:0}
 .note,small{font-size:.875rem;color:#b5c9ce}
 input,textarea{background:#03111cb3;border:1px solid #b0c9d344;border-radius:10px;width:100%;padding:12px;resize:vertical;user-select:text;-webkit-user-select:text}
-#warning{color:#ffcb94;font-size:.94rem}
-#warning:empty{display:none}
-#save{width:100%;min-height:50px}
+#warning,#adminWarning{color:#ffcb94;font-size:.94rem}
+#warning:empty,#adminWarning:empty{display:none}
+#save,#adminLogin{width:100%;min-height:50px}
+#logout{width:100%;min-height:44px;margin-top:12px;color:#c6d8db;font-size:.88rem}
 #strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:6px 0 16px}
 #strip button{border-radius:8px;overflow:hidden;aspect-ratio:1.25}
 #strip button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:3px}

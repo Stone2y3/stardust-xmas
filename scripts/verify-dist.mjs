@@ -8,6 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const required = [
   "dist/index.html",
   "dist/style.css",
+  "dist/api.js",
   "dist/main.js",
   "dist/scene.js",
   "dist/hands.js",
