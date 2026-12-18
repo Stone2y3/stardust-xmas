@@ -227,14 +227,40 @@ function requireAdmin(request, env) {
 function writeOriginAllowed(request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
+  let source;
   try {
-    const source = new URL(origin);
-    const requestHost = request.headers.get("host") || new URL(request.url).host;
-    // 平台在反向代理后可能改写 Host 或 request.url；两者任一与 Origin 主机一致即可。
-    return source.host === requestHost || source.host === new URL(request.url).host;
+    source = new URL(origin);
   } catch {
     return false;
   }
+  const sourceHost = source.host.toLowerCase();
+  const sourceHostname = source.hostname.toLowerCase();
+  const candidates = new Set();
+  const addHost = value => {
+    if (!value) return;
+    const first = String(value).split(",")[0].trim();
+    if (!first) return;
+    try {
+      const parsed = new URL(first.includes("://") ? first : `https://${first}`);
+      candidates.add(parsed.host.toLowerCase());
+      candidates.add(parsed.hostname.toLowerCase());
+    } catch {
+      // Ignore malformed forwarding headers.
+    }
+  };
+  addHost(request.headers.get("host"));
+  addHost(request.headers.get("x-forwarded-host"));
+  addHost(request.headers.get("x-original-host"));
+  try {
+    addHost(new URL(request.url).host);
+  } catch {
+    // request.url was already validated by the handler.
+  }
+  if (candidates.has(sourceHost) || candidates.has(sourceHostname)) return true;
+  // EdgeOne 的预览/函数运行环境可能改写 Host 和 request.url。浏览器同源 fetch/XHR
+  // 会带 Sec-Fetch-Site: same-origin，页面脚本不能伪造该请求头；跨站请求不会通过这里。
+  if ((request.headers.get("sec-fetch-site") || "").toLowerCase() === "same-origin") return true;
+  return false;
 }
 
 function isHttpsRequest(request) {

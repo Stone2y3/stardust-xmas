@@ -182,6 +182,49 @@ test("login rejects wrong passwords and cross-origin writes", async () => {
   assert.equal(crossOrigin.status, 403);
 });
 
+test("same-origin browser writes pass the origin check when the runtime rewrites host", async () => {
+  const handler = createHandler({ logger: quietLogger });
+  const response = await handler(
+    contextFor(
+      "https://internal.invalid/api/admin/login",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://stardust-xmas-preview.edgeone.run",
+          referer: "https://stardust-xmas-preview.edgeone.run/",
+          "sec-fetch-site": "same-origin"
+        },
+        body: JSON.stringify({ password: "wrong-password" })
+      },
+      ADMIN_ENV
+    )
+  );
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).code, "INVALID_PASSWORD");
+});
+
+test("forwarded host is accepted as the request origin host", async () => {
+  const handler = createHandler({ logger: quietLogger });
+  const response = await handler(
+    contextFor(
+      "https://internal.invalid/api/admin/login",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://stardust-xmas-preview.edgeone.run",
+          "x-forwarded-host": "stardust-xmas-preview.edgeone.run"
+        },
+        body: JSON.stringify({ password: "wrong-password" })
+      },
+      ADMIN_ENV
+    )
+  );
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).code, "INVALID_PASSWORD");
+});
+
 test("unauthenticated uploads are refused before touching the database", async () => {
   const handler = createHandler({ logger: quietLogger });
   const form = new FormData();
