@@ -11,8 +11,8 @@
   const viewer=$("viewer"),settings=$("settings"),adminDlg=$("adminDlg"),hint=$("clue"),pointer=$("pointer");
   const caption=$("caption"),file=$("file");
   const dialogs=[$("helpDlg"),settings,adminDlg,viewer];
-  let album={photos:[],greeting:DEFAULT_GREETING,limit:8},editing=null,images=[],nodes=[],current=0,mode="tree",pick=0,editVersion=0;
-  let isAdmin=false,albumLoading=true,albumError=null,saving=false,loginBusy=false;
+  let album={photos:[],greeting:DEFAULT_GREETING,total:0},editing=null,images=[],nodes=[],current=0,mode="tree",pick=0;
+  let isAdmin=false,albumLoading=false,albumError=null,saving=false,loginBusy=false;
   let audioOn=false,cam=false,turnX=null,was="",active=-1,hideLater,cameraSeq=0,lastPinch=-1000;
   const hasDialog=()=>dialogs.some(d=>d.open);
   const compact=matchMedia("(max-aspect-ratio:10/11),(max-width:760px) and (orientation:portrait)");
@@ -43,40 +43,52 @@
     dlg.addEventListener("cancel",e=>{if(!dialogMayClose(dlg))e.preventDefault()});
   }
   adminDlg.addEventListener("close",()=>{$("adminPassword").value=""});
-  settings.addEventListener("close",()=>{editVersion++});
+
   function change(v){
     if(viewer.open)viewer.close();
     if(v===mode)return;
     mode=v;document.body.dataset.view=v;Forest.mode(v);
     $("spread").querySelector("span").textContent=v==="tree"?"散开星尘":"聚成圣诞树";
     icon($("spread"),v==="tree"?"spark":"tree");
-    $("memories").inert=v==="wish";
+    $("memories").inert=v==="wish";updatePages();
     hintText();
   }
   $("spread").onclick=()=>change(mode==="tree"?"album":"tree");
   $("wish").onclick=()=>change("wish");
   $("guide").onclick=()=>$("helpDlg").showModal();
   function render(){
+    active=-1;
     images=album.photos.length?album.photos:demo;
     $("message").textContent=album.greeting||DEFAULT_GREETING;
     nodes=images.map((item,i)=>{
       const b=document.createElement("button"),pr=document.createElement("span"),img=new Image();
-      img.src=item.src;img.alt="";img.draggable=false;
-      pr.className="print";pr.style.setProperty("--tilt",[-9,8,-5,9,-8,4,8,-4][i]+"deg");
+      img.loading="lazy";img.decoding="async";img.src=item.thumb||item.src;img.alt="";img.draggable=false;
+      pr.className="print";pr.style.setProperty("--tilt",((i%2?1:-1)*(4+(i*7+5)%6))+"deg");
       pr.append(img);b.append(pr);b.setAttribute("aria-label","打开照片 "+(i+1)+" "+item.caption);
       b.addEventListener("click",()=>show(i));return b;
     });
     $("memories").replaceChildren(...nodes);Forest.hang(nodes);
   }
-  function show(i){
+  async function show(i){
+    if(albumLoading)return;
+    if(album.total>step&&(i<0||i>=images.length)){
+      const target=i<0?(offset?offset-step:Math.floor((album.total-1)/step)*step):(album.nextCursor??0);
+      const wasOpen=viewer.open;
+      if(!await loadAlbum(target)||(wasOpen&&!viewer.open))return;
+      i=i<0?images.length-1:0;
+    }
     current=(i+images.length)%images.length;
     const entry=images[current];
     $("large").src=entry.src;$("large").alt=entry.caption||"我的照片";
     $("memoryLine").textContent=entry.caption;
-    $("index").textContent=(current+1)+" / "+images.length;
-    $("previous").hidden=$("next").hidden=images.length<2;
+    $("index").textContent=(offset+current+1)+" / "+(album.total||images.length);
+    $("previous").hidden=$("next").hidden=(album.total||images.length)<2;
     if(!viewer.open)viewer.showModal();
   }
+  $("large").onerror=()=>{
+    if(viewer.open)$("memoryLine").textContent="这张照片暂时无法查看，请返回相册重试。";
+  };
+  viewer.addEventListener("close",()=>$("large").removeAttribute("src"));
   $("previous").onclick=()=>show(current-1);
   $("next").onclick=()=>show(current+1);
   let beginSwipe=0;
@@ -114,210 +126,286 @@
   function errorText(error){
     return error&&error.message?error.message:"操作失败，请稍后重试。";
   }
-  async function loadAlbum(){
-    albumLoading=true;albumError=null;$("customize").disabled=true;hintText();
+  const step=Forest.pageSize;
+  let offset=0, authMode="login", section="photos", editOffset=0, refreshNeeded=false;
+  const action=$("customize");
+  function updatePages(){
+    const multi=album.total>step && mode!=="wish";
+    $("pager").hidden=!multi;
+    hint.hidden=multi;
+    $("pageInfo").textContent=(1+Math.floor(offset/step))+" / "+Math.ceil(album.total/step)+" 页 · "+album.total+" 张";
+    $("pageBack").disabled=albumLoading||!offset;
+    $("pageNext").disabled=albumLoading||album.nextCursor==null;
+    $("accountLabel").textContent=albumError?"重试加载":isAdmin?"管理相册":album.user?"我的照片":"登录 / 注册";
+    action.disabled=albumLoading;
+  }
+  async function loadAlbum(start=0){
+    if(albumLoading)return false;
+    albumLoading=true;albumError=null;hintText();updatePages();
     try{
-      const data=await AlbumApi.getAlbum();
-      album={
-        photos:Array.isArray(data.photos)?data.photos:[],
-        greeting:typeof data.greeting==="string"&&data.greeting?data.greeting:DEFAULT_GREETING,
-        limit:Number.isInteger(data.limit)&&data.limit>0?data.limit:8
-      };
-      isAdmin=Boolean(data.isAdmin);
-      render();
+      let data=await AlbumApi.getAlbum(start,step);
+      if(!data.photos.length&&start){
+        start=Math.max(0,Math.floor((data.total-1)/step)*step);
+        data=await AlbumApi.getAlbum(start,step);
+      }
+      if(!Number.isInteger(data.globalLimit)||data.photos.length>step)throw Error("相册接口版本不匹配。");
+      album=data;offset=start;isAdmin=data.isAdmin;
+      render();return true;
     }catch(error){
-      albumError=error;
-      notify(errorText(error),4900);
+      albumError=error;notify(errorText(error),4900);return false;
     }finally{
-      albumLoading=false;$("customize").disabled=false;hintText();
+      albumLoading=false;hintText();updatePages();
     }
+  }
+  $("pageBack").onclick=()=>loadAlbum(offset-step);
+  $("pageNext").onclick=()=>loadAlbum(album.nextCursor);
+
+  function switchAuth(value){
+    authMode=value;
+    const admin=value==="admin",register=value==="register";
+    $("adminTitle").textContent=admin?"管理员登录":register?"加入星光相册":"欢迎回来";
+    $("adminNote").textContent=admin?"输入站点管理口令。":register?"每个邀请码只能使用一次。注册成功后自动登录。":"登录后，可以上传和管理自己的照片。";
+    for(const b of $("authTabs").children)b.setAttribute("aria-pressed",b.dataset.mode===value);
+    $("usernameBox").hidden=admin;$("username").disabled=admin;$("username").required=!admin;
+    $("inviteBox").hidden=!register;$("inviteCode").disabled=!register;$("inviteCode").required=register;
+    $("passwordLabel").textContent=admin?"管理员口令":"密码";
+    const password=$("adminPassword");
+    password.value="";password.maxLength=admin?1024:128;password.minLength=admin?1:8;
+    password.placeholder=admin?"输入管理员口令":"至少 8 个字符";
+    password.autocomplete=register?"new-password":"current-password";
+    $("adminLogin").textContent=register?"注册并登录":"登录";$("adminWarning").textContent="";
+  }
+  for(const button of $("authTabs").children)button.onclick=()=>switchAuth(button.dataset.mode);
+  adminDlg.addEventListener("close",()=>$("adminForm").reset());
+  action.onclick=async()=>{
+    if(albumLoading||saving)return;
+    if(albumError){await loadAlbum(offset);return;}
+    if(!isAdmin&&!album.user){switchAuth("login");adminDlg.showModal();return;}
+    await openSettings();
+  };
+  $("adminForm").onsubmit=async e=>{
+    e.preventDefault();if(loginBusy)return;
+    const password=$("adminPassword").value;
+    loginBusy=true;
+    for(const b of adminDlg.querySelectorAll("button"))b.disabled=true;
+    $("adminWarning").textContent="正在登录…";
+    try{
+      if(authMode==="admin")await AlbumApi.login(password);
+      else await AlbumApi.authenticate(authMode==="register",{
+        username:$("username").value,password,inviteCode:authMode==="register"?$("inviteCode").value:undefined
+      });
+      adminDlg.close();
+      if(await loadAlbum(offset))await openSettings();
+    }catch(error){$("adminWarning").textContent=errorText(error);}
+    finally{
+      loginBusy=false;
+      for(const b of adminDlg.querySelectorAll("button"))b.disabled=false;
+    }
+  };
+
+  function discardDraft(){
+    for(const p of editing?.photos||[])if(p.preview)URL.revokeObjectURL(p.preview);
+    editing=null;
+    $("strip").replaceChildren();
+  }
+  settings.addEventListener("close",()=>{
+    discardDraft();$("records").replaceChildren();
+    if(refreshNeeded){refreshNeeded=false;loadAlbum(offset);}
+  });
+  function dirty(){
+    return editing&&(editing.photos.length!==editing.original.length||
+      editing.photos.some((p,i)=>p.isNew||p.caption!==editing.original[i]?.caption)||
+      (isAdmin&&$("greeting").value!==editing.greeting));
+  }
+  async function busy(task){
+    if(saving)return;
+    saving=true;settings.inert=true;$("warning").textContent="正在处理…";
+    try{
+      await task();$("warning").textContent="";
+    }catch(error){
+      if(error.status===401||error.code==="BANNED"||error.code==="FORBIDDEN"){
+        refreshNeeded=true;settings.close();notify("会话已失效，请重新登录。");
+      }else $("warning").textContent=errorText(error);
+    }finally{saving=false;settings.inert=false;}
+  }
+  async function openSettings(){
+    if(!isAdmin&&!album.user)return;
+    $("editTitle").textContent=isAdmin?"相册管理":album.user.username+" 的照片";
+    $("adminTabs").hidden=!isAdmin;
+    $("greetingBox").hidden=!isAdmin;
+    $("editContent").hidden=$("manageContent").hidden=$("managePager").hidden=true;
+    settings.showModal();
+    await busy(()=>panel("photos",0));
+  }
+  async function panel(kind,start){
+    const photos=kind==="photos",invites=kind==="invites";
+    const result=photos?await AlbumApi.getAlbum(start,step,isAdmin?"all":"mine"):await AlbumApi.list(kind,start,step);
+    if(photos&&(result.isAdmin!==isAdmin||result.user?.id!==album.user?.id)){
+      refreshNeeded=true;settings.close();notify("登录身份已变化，正在刷新相册。");return;
+    }
+    if(start&&!(result.photos||result.items).length)return panel(kind,0);
+    discardDraft();section=kind;editOffset=start;pick=0;
+    for(const b of $("adminTabs").children)b.setAttribute("aria-pressed",b.dataset.section===kind);
+    $("editContent").hidden=!photos;$("manageContent").hidden=photos;
+    $("managePager").hidden=!start&&result.nextCursor==null;
+    $("manageBack").disabled=!start;$("manageNext").disabled=result.nextCursor==null;
+    $("managePage").textContent="第 "+(1+start/step)+" 页";
+    settings.scrollTop=0;
+    if(photos){
+      editing={...result,original:result.photos,photos:result.photos.map(p=>({...p})),pendingCaption:""};
+      $("greeting").value=result.greeting;editor();return;
+    }
+    $("generate").hidden=!invites;
+    $("manageHint").textContent=invites?"仅有效的邀请码可复制，每个码限注册一次。":"封禁会使该用户退出登录。已公开的照片可在照片页单独隐藏。";
+    const list=$("records");list.replaceChildren();
+    if(!result.items.length)list.textContent=invites?"还没有邀请码":"还没有注册用户";
+    for(const item of result.items){
+      const row=document.createElement("div"),label=document.createElement("span");
+      row.className="line";row.append(label);list.append(row);
+      label.textContent=invites?(item.code||item.id.slice(0,8)+" · "+(item.used?"已使用":"已停用")):item.username;
+      if(invites&&!item.code)continue;
+      const control=document.createElement("button");
+      control.textContent=invites?"停用":item.banned?"解封":"封禁";
+      if(invites){
+        const copy=document.createElement("button");copy.textContent="复制";
+        copy.onclick=async()=>{
+          try{await navigator.clipboard.writeText(item.code);copy.textContent="已复制";}
+          catch{$("warning").textContent="请选中邀请码手动复制。";}
+        };
+        row.append(copy);
+      }
+      control.onclick=()=>busy(async()=>{
+        if(!confirm("确定"+control.textContent+" "+label.textContent+"？"))return;
+        await AlbumApi.moderate(kind,item.id,invites?{disabled:true}:{banned:!item.banned});
+        await panel(kind,start);
+      });
+      row.append(control);
+    }
+  }
+  function navigate(kind,start){
+    if(dirty()&&!confirm("切换后将丢弃未保存的修改，继续吗？"))return;
+    return busy(()=>panel(kind,start));
+  }
+  for(const b of $("adminTabs").children)b.onclick=()=>navigate(b.dataset.section,0);
+  $("manageBack").onclick=()=>navigate(section,editOffset-step);
+  $("manageNext").onclick=()=>navigate(section,editOffset+step);
+  $("generate").onclick=()=>busy(async()=>{
+    await AlbumApi.invite();await panel("invites",0);
+  });
+
+  function available(){
+    const delta=editing.photos.length-editing.original.length;
+    const personal=isAdmin?Infinity:editing.userLimit-editing.userUsed-delta;
+    return Math.max(0,Math.min(editing.globalLimit-editing.globalUsed-delta,personal,step-editing.photos.filter(p=>p.isNew).length));
   }
   function editor(){
-    const custom=editing.photos.length,entries=custom?editing.photos:demo;
+    const entries=editing.photos;
     pick=Math.max(0,Math.min(pick,entries.length-1));
-    $("strip").replaceChildren(...entries.map((v,i)=>{
-      const b=document.createElement("button"),img=new Image();img.src=v.src;img.alt="";
-      b.setAttribute("aria-label","选择照片 "+(i+1));b.setAttribute("aria-pressed",String(i===pick));
-      b.onclick=()=>{if(!saving){pick=i;editor()}};b.append(img);return b;
+    const photo=entries[pick];
+    $("strip").replaceChildren(...entries.map((p,i)=>{
+      const b=document.createElement("button"),img=new Image();
+      img.alt="";img.loading="lazy";img.src=p.preview||p.thumb;
+      b.setAttribute("aria-label","选择照片 "+(i+1)+(p.hidden?" 已隐藏":""));
+      b.setAttribute("aria-pressed",String(i===pick));
+      if(p.hidden)b.className="concealed";
+      b.onclick=()=>{pick=i;editor();};b.append(img);return b;
     }));
-    $("count").textContent=custom?custom+" / "+album.limit:"示例插画";
-    $("remove").disabled=!custom||saving;$("upload").disabled=custom>=album.limit||saving;
-    $("privacy").textContent="请谨慎选择要上传的照片：上传后，你的照片和祝福将被所有访问者看到。"+(custom?"移除全部照片后会恢复示例插画。":"添加第一张照片时会换下示例插画。");
-    caption.value=custom?entries[pick].caption:(editing.pendingCaption||"");
-    caption.disabled=saving;
-    caption.placeholder=custom?"记下那一天":"可先写下想说的话，添加照片后会填到第一张照片上";
-    $("greeting").disabled=saving;$("logout").disabled=saving;$("save").disabled=saving;
-    if(!saving)$("save").textContent="保存到圣诞树";
+    const delta=entries.length-editing.original.length;
+    $("sectionTitle").textContent=isAdmin?"全部照片":"我的照片";
+    $("count").textContent=(isAdmin?"":"个人 "+(editing.userUsed+delta)+" / "+editing.userLimit+" · ")+
+      "全站 "+(editing.globalUsed+delta)+" / "+editing.globalLimit;
+    $("remove").disabled=!photo;
+    $("upload").disabled=available()===0;
+    $("upload").textContent=available()?"添加照片":"已达上限";
+    $("visibility").hidden=!photo||photo.isNew;
+    const owner=isAdmin&&photo?.ownerName?photo.ownerName+" · ":"";
+    $("photoStatus").textContent=owner+(photo?.hidden?"已隐藏，仅本人和管理员可见":"已公开");
+    $("hidePhoto").hidden=!isAdmin;$("hidePhoto").textContent=photo?.hidden?"恢复公开":"隐藏照片";
+    caption.value=photo?photo.caption:editing.pendingCaption;
+    caption.placeholder=photo?"记下那一天":"先写一句话，添加照片后会自动填入";
+    $("save").disabled=!isAdmin&&!entries.length&&!editing.original.length;
   }
-  function openSettings(){
-    editVersion++;pick=0;editing={photos:album.photos.map(x=>({...x,isNew:false})),greeting:album.greeting,pendingCaption:""};
-    $("warning").textContent="";$("greeting").value=editing.greeting;
-    editor();settings.showModal();settings.scrollTop=0;
-  }
-  function openAdminDialog(){
-    if(adminDlg.open)return;
-    $("adminWarning").textContent="";
-    $("adminPassword").value="";
-    adminDlg.showModal();
-    $("adminPassword").focus();
-  }
-  $("customize").onclick=async()=>{
-    if(saving||albumLoading)return;
-    if(albumError){
-      await loadAlbum();
-      if(albumError)return;
-    }
-    if(!isAdmin){openAdminDialog();return;}
-    openSettings();
+  $("hidePhoto").onclick=()=>busy(async()=>{
+    const p=editing.photos[pick];
+    await AlbumApi.moderate("photos",p.id,{hidden:!p.hidden});
+    p.hidden=!p.hidden;refreshNeeded=true;editor();
+  });
+  caption.oninput=()=>{
+    if(editing.photos[pick])editing.photos[pick].caption=caption.value;
+    else editing.pendingCaption=caption.value;
   };
-  async function loginAdmin(e){
-    e.preventDefault();
-    if(loginBusy)return;
-    const password=$("adminPassword").value;
-    if(!password){$("adminWarning").textContent="请输入管理员口令。";return;}
-    loginBusy=true;
-    const button=$("adminLogin"),close=adminDlg.querySelector("[data-close]");
-    button.disabled=true;button.textContent="登录中…";close.disabled=true;
-    try{
-      const data=await AlbumApi.login(password);
-      isAdmin=Boolean(data&&data.isAdmin);
-      if(isAdmin){
-        adminDlg.close();
-        openSettings();
-      }else{
-        $("adminWarning").textContent="登录未成功，请重试。";
-      }
-    }catch(error){
-      $("adminWarning").textContent=errorText(error);
-    }finally{
-      loginBusy=false;button.disabled=false;button.textContent="登录";close.disabled=false;
-    }
-  }
-  $("adminForm").addEventListener("submit",loginAdmin);
-  function setSavingUi(on){
-    for(const id of ["save","upload","remove","greeting","caption","logout"])$(id).disabled=on;
-    $("save").textContent=on?"正在保存…":"保存到圣诞树";
-    settings.querySelector("[data-close]").disabled=on;
-  }
-  caption.oninput=()=>{if(editing&&editing.photos[pick])editing.photos[pick].caption=caption.value;else if(editing)editing.pendingCaption=caption.value};
   $("remove").onclick=()=>{
-    if(saving||!editing)return;
-    editing.photos.splice(pick,1);editor();
+    const [p]=editing.photos.splice(pick,1);
+    if(p.preview)URL.revokeObjectURL(p.preview);
+    $("warning").textContent=p.isNew?"":"保存后将永久删除移除的照片。";editor();
   };
-  $("upload").onclick=()=>{if(!saving)file.click()};
+  $("upload").onclick=()=>file.click();
   async function compress(f){
     if(!f.type.startsWith("image/")||f.type==="image/svg+xml")throw Error();
-    const u=URL.createObjectURL(f);
+    const url=URL.createObjectURL(f);
     try{
-      const pic=new Image();pic.src=u;await pic.decode();
-      const a=document.createElement("canvas"),factor=Math.min(1,1440/Math.max(pic.naturalWidth,pic.naturalHeight));
-      a.width=Math.max(1,Math.round(pic.naturalWidth*factor));a.height=Math.max(1,Math.round(pic.naturalHeight*factor));
-      const c=a.getContext("2d");c.fillStyle="#fff7e7";c.fillRect(0,0,a.width,a.height);c.drawImage(pic,0,0,a.width,a.height);
-      return a.toDataURL("image/jpeg",.87);
-    }finally{URL.revokeObjectURL(u)}
+      const pic=new Image();pic.src=url;await pic.decode();
+      const encode=(edge,quality)=>new Promise((resolve,reject)=>{
+        const canvas=document.createElement("canvas"),factor=Math.min(1,edge/Math.max(pic.naturalWidth,pic.naturalHeight));
+        canvas.width=Math.max(1,Math.round(pic.naturalWidth*factor));
+        canvas.height=Math.max(1,Math.round(pic.naturalHeight*factor));
+        const c=canvas.getContext("2d");c.fillStyle="#fff7e7";c.fillRect(0,0,canvas.width,canvas.height);
+        c.drawImage(pic,0,0,canvas.width,canvas.height);
+        canvas.toBlob(blob=>blob?resolve(blob):reject(Error()),"image/jpeg",quality);
+      });
+      const blob=await encode(1440,.87),thumbnail=await encode(384,.76);
+      return {blob,thumbnail,preview:URL.createObjectURL(thumbnail)};
+    }finally{URL.revokeObjectURL(url);}
   }
-  file.onchange=async()=>{
-    if(saving||!editing)return;
-    const files=Array.from(file.files),job=editVersion;file.value="";
-    if(!files.length)return;
-    const space=album.limit-editing.photos.length;
-    if(space<=0){$("warning").textContent="最多可以挂 "+album.limit+" 张照片。";return;}
-    $("save").disabled=$("upload").disabled=$("remove").disabled=true;
-    $("warning").textContent="正在整理照片…";
+  file.onchange=()=>busy(async()=>{
+    const files=Array.from(file.files),space=available();file.value="";
     let failed=0;
+    $("warning").textContent="正在整理照片…";
     for(const f of files.slice(0,space)){
       try{
-        const src=await compress(f);if(job!==editVersion)return;
-        const first=editing.photos.length===0,pending=first?(editing.pendingCaption||"").trim():"";
-        editing.photos.push({id:newId(),src,caption:pending,isNew:true});if(first)editing.pendingCaption="";
-        pick=editing.photos.length-1;
-      }catch{failed++}
+        const media=await compress(f);
+        editing.photos.push({id:newId(),...media,caption:editing.pendingCaption,isNew:true});
+        editing.pendingCaption="";pick=editing.photos.length-1;
+      }catch{failed++;}
     }
-    if(job!==editVersion)return;
-    $("warning").textContent=failed?"部分照片无法读取，请选用 JPG 或 PNG。":files.length>space?"最多可以挂 "+album.limit+" 张照片，已添加前 "+space+" 张。":"";
-    $("save").disabled=false;editor();
-  };
-  async function saveAlbum(){
-    if(saving||!editing)return;
-    if(editing.photos[pick])editing.photos[pick].caption=caption.value;
-    editing.greeting=$("greeting").value.trim()||DEFAULT_GREETING;
-    saving=true;setSavingUi(true);$("warning").textContent="正在同步到云端…";
+    editor();
+    if(failed)throw Error("部分照片无法读取，请选用 JPG 或 PNG。");
+    if(files.length>space)throw Error("受剩余配额或批次限制，本次已添加前 "+space+" 张。");
+  });
+  $("save").onclick=()=>busy(async()=>{
+    const removed=editing.original.filter(p=>!editing.photos.some(q=>q.id===p.id));
+    if(removed.length&&!confirm("将永久删除 "+removed.length+" 张照片。确定保存吗？"))return;
+    refreshNeeded=true;
     try{
-      const wanted=new Set(editing.photos.map(p=>p.id));
-      const removed=album.photos.filter(p=>!wanted.has(p.id));
-      for(const photo of removed){
-        $("warning").textContent="正在删除照片…";
-        await AlbumApi.deletePhoto(photo.id);
-        album.photos=album.photos.filter(p=>p.id!==photo.id);
+      for(const p of removed){
+        await AlbumApi.deletePhoto(p.id);
+        editing.original=editing.original.filter(q=>q.id!==p.id);
+        editing.globalUsed--;if(!isAdmin)editing.userUsed--;
       }
-      const newPhotos=editing.photos.filter(p=>p.isNew);
-      let done=0;
-      for(const photo of newPhotos){
-        $("warning").textContent="正在上传第 "+(done+1)+" / "+newPhotos.length+" 张照片…";
-        const response=await AlbumApi.uploadPhoto({
-          id:photo.id,caption:photo.caption,src:photo.src,
-          onProgress:f=>{
-            const pct=Math.round(((done+f)/newPhotos.length)*100);
-            $("warning").textContent="正在上传第 "+(done+1)+" / "+newPhotos.length+" 张照片… "+pct+"%";
-          }
-        });
-        const serverPhoto=response&&response.photo;
-        if(!serverPhoto)throw new Error("上传返回数据不完整。");
-        const albumIndex=album.photos.findIndex(p=>p.id===serverPhoto.id);
-        if(albumIndex>=0)album.photos[albumIndex]=serverPhoto;else album.photos.push(serverPhoto);
-        photo.id=serverPhoto.id;photo.src=serverPhoto.src;photo.createdAt=serverPhoto.createdAt;
-        photo.contentType=serverPhoto.contentType;photo.sizeBytes=serverPhoto.sizeBytes;photo.isNew=false;
-        done++;
-        $("warning").textContent="正在上传第 "+done+" / "+newPhotos.length+" 张照片… 100%";
+      for(const p of editing.photos){
+        if(p.isNew){
+          const {photo}=await AlbumApi.uploadPhoto({...p,onProgress:f=>{
+            $("warning").textContent="正在上传… "+Math.round(f*100)+"%";
+          }});
+          editing.original.push(photo);p.isNew=false;p.thumb=photo.thumb;p.ownerName="管理员";
+          editing.globalUsed++;if(!isAdmin)editing.userUsed++;
+        }
+        const original=editing.original.find(q=>q.id===p.id);
+        if(original.caption!==p.caption){
+          await AlbumApi.updatePhoto(p.id,p.caption);
+          original.caption=p.caption;
+        }
       }
-      for(const photo of editing.photos){
-        const serverPhoto=album.photos.find(p=>p.id===photo.id);
-        if(!serverPhoto||serverPhoto.caption===photo.caption)continue;
-        $("warning").textContent="正在保存照片文字…";
-        const response=await AlbumApi.updatePhoto(photo.id,photo.caption);
-        const updated=response&&response.photo;
-        if(!updated)throw new Error("更新返回数据不完整。");
-        const idx=album.photos.findIndex(p=>p.id===photo.id);
-        if(idx>=0)album.photos[idx]=updated;
-        photo.src=updated.src;photo.createdAt=updated.createdAt;photo.contentType=updated.contentType;
-        photo.sizeBytes=updated.sizeBytes;photo.caption=updated.caption;
+      if(isAdmin&&editing.greeting!==$("greeting").value){
+        await AlbumApi.updateGreeting($("greeting").value);
       }
-      if(album.greeting!==editing.greeting){
-        $("warning").textContent="正在保存祝福…";
-        const response=await AlbumApi.updateGreeting(editing.greeting);
-        if(!response||typeof response.greeting!=="string")throw new Error("祝福保存返回数据不完整。");
-        album.greeting=response.greeting;
-      }
-      album.photos=editing.photos.map(photo=>{
-        const {isNew,...serverView}=photo;return serverView;
-      });
-      album.greeting=editing.greeting;
-      saving=false;setSavingUi(false);
-      render();settings.close();change("tree");$("warning").textContent="";
-      notify("已保存到云端",2100);
-    }catch(error){
-      saving=false;setSavingUi(false);
-      if(error&&error.status===401)isAdmin=false;
-      const message=errorText(error);
-      editor();
-      $("warning").textContent=error&&error.status===401?"管理员登录已过期，请关闭本窗口后重新登录。":message;
-      render();
-      notify($("warning").textContent,4900);
-    }
-  }
-  $("save").onclick=saveAlbum;
-  $("logout").onclick=async()=>{
-    if(saving)return;
-    $("logout").disabled=true;
-    try{
-      await AlbumApi.logout();
-      isAdmin=false;$("logout").disabled=false;settings.close();notify("已退出管理员登录",2100);
-    }catch(error){
-      $("logout").disabled=false;
-      $("warning").textContent=errorText(error);
-      notify(errorText(error),4900);
-    }
-  };
+      offset=0;settings.close();change("tree");notify("已保存到云端",2100);
+    }catch(error){editor();throw error;}
+  });
+  $("logout").onclick=()=>busy(async()=>{
+    if(isAdmin)await AlbumApi.logout();else await AlbumApi.logoutUser();
+    isAdmin=false;album.user=null;refreshNeeded=true;settings.close();notify("已退出登录",2100);
+  });
   function highlight(i){
     if(i===active)return;
     nodes[active]?.classList.remove("focus");active=i;nodes[i]?.classList.add("focus");

@@ -151,3 +151,53 @@ footer{z-index:8}
   #tracking{bottom:85px;width:96px}#clue{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Page controls share the existing footer with the gesture hint. */
+.pager,.tabs{display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:32px;background:#041522b8}
+.pager{font-size:.86rem;white-space:nowrap;color:var(--paper);font-variant-numeric:tabular-nums}
+.pager button{color:var(--gold);font:26px/1 Georgia,serif;min-width:44px;min-height:42px;border-radius:50%}
+.pager button:enabled:hover,.tabs button:hover{background:#ffda921a}
+#pager{position:absolute;left:50%;transform:translateX(-50%)}
+#managePager{margin:16px auto 0;width:fit-content}
+.tabs{padding:4px;margin:16px 0;gap:4px}
+.tabs button{flex:1;min-height:38px;border-radius:26px;color:var(--muted)}
+.tabs button[aria-pressed=true]{color:var(--gold);background:#ffd48820;box-shadow:inset 0 0 0 1px #ffdf9454}
+#adminLogin{margin-top:16px}
+#editTitle,#records span{overflow-wrap:anywhere;min-width:0}
+#records .line{padding:8px 0;border-bottom:1px solid var(--line)}
+#records span{flex:1;user-select:text;-webkit-user-select:text;letter-spacing:.02em;font-size:.93rem}
+#records button,#hidePhoto{min-height:40px;color:var(--gold);padding:0 4px}
+#records button:last-child{color:#f7c5ae}
+#visibility{margin-bottom:8px}
+#strip .concealed{opacity:.6;filter:grayscale(1)}
+#strip:empty{display:none}
+#count{font-variant-numeric:tabular-nums;text-align:right}
+#sectionTitle{white-space:nowrap}
+#warning{position:sticky;bottom:0;padding:10px 12px;border-radius:12px;background:#051521}
+#settings[inert]{cursor:progress}
+#settings[inert] button{opacity:.65}
+@media(max-aspect-ratio:10/11),(max-width:760px) and (orientation:portrait){
+  #pager{position:static;transform:none;grid-column:1;grid-row:1/3;justify-self:start;font-size:clamp(11px,3.2vw,14px)}
+  #pager button{min-width:clamp(32px,9.5vw,44px)}
+  #pager:not([hidden])~#credit{display:none}
+  #pager:not([hidden])~#customize{padding:0 11px}
+  #settings .line{gap:5px}
+  #count{font-size:.78rem}
+}
+@media(max-width:365px) and (orientation:portrait){
+  #customize svg{display:none}
+  #viewer .glass{padding:0 8px}
+  #index{font-size:.78rem}
+}
+@media(orientation:landscape) and (max-height:580px){
+  body:not([data-view=tree]) #pager{left:0;transform:none}
+  #pager:not([hidden])~#credit{display:none}
+  .pager button{min-width:32px}
+  .pager{font-size:.76rem}
+}
+@media(orientation:landscape) and (max-width:710px){
+  body:not([data-view=tree]) #pager{left:0;transform:none}
+  #pager:not([hidden])~#credit{display:none}
+  body:not([data-view=tree]) #actions{left:58%}
+}
+#photoStatus{overflow-wrap:anywhere;min-width:0}

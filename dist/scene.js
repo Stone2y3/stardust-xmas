@@ -249,12 +249,12 @@
   function arrange(){
     const n=cards.length;
     if(!n)return;
-    const cols=sml?(n<=2?1:2):n<=3?n:n===4?2:n<=6?3:4;
+    const cols=sml?(n<=2?1:n>8?3:2):n<=3?n:n===4?2:n<=6?3:4;
     const rows=Math.ceil(n/cols);
     const high=h<580&&!sml?h-134:sml?h*.81-147:h*.78-154;
     const room=w*(sml?.9:.81);
     const s=min(232,room/cols*.8,high/rows*.83,n===1?w*.65:350);
-    const pin=min(max(46,size*.126),94);
+    const pin=n>8?min(max(26,size*.105),80):min(max(46,size*.126),94);
     cards.forEach((card,i)=>{
       const line=Math.floor(i/cols);
       const align=i%cols-(min(cols,n-line*cols)-1)/2;
@@ -265,7 +265,11 @@
     });
   }
   function hang(nodes){
-    const poses=[[.348,-.54],[.552,.74],[.766,-.84],[.836,.54],[.635,-.18],[.45,-1.03],[.714,1.18],[.903,-.22]];
+    const poses=nodes.length>8?[
+      [.29,-.34],[.42,.60],[.45,-.74],[.55,.02],
+      [.61,-1.02],[.61,1.02],[.716,-.44],[.716,.44],
+      [.84,-1.10],[.87,-.28],[.87,.28],[.84,1.10]
+    ]:[[.348,-.54],[.552,.74],[.766,-.84],[.836,.54],[.635,-.18],[.45,-1.03],[.714,1.18],[.903,-.22]];
     cards=nodes.map((el,i)=>({el,t:poses[i][0],a:poses[i][1]}));arrange();
   }
   function renderCards(sp,he,rot,appear){
@@ -449,7 +453,7 @@
     const amt=dx*(e.deltaMode===1?16:e.deltaMode===2?w:1);
     turn=angle-=amt*3.1/max(300,size);speed=0;lastAction=performance.now();
   },{passive:false});
-  window.Forest={hang,get dragging(){return moving&&dragged},mode(v){
+  window.Forest={pageSize:12,hang,get dragging(){return moving&&dragged},mode(v){
     view=v;lastAction=performance.now();speed=0;moving=false;pointer=null;dragged=false;
     if(v==="wish")burstTime=time+.4;
   },turn(amount){if(!moving){speed=0;turn+=amount;lastAction=performance.now()}}};

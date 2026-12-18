@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#020b17">
 <title>星尘成树 · 只属于你的圣诞</title>
 <link rel="preload" as="font" type="font/ttf" href="great-vibes.ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ffcc73' d='M20 0L25 15L40 20L25 25L20 40L15 25L0 20L15 15Z'/%3E%3C/svg%3E">
 </head>
 <body data-view="tree">
@@ -52,8 +52,11 @@
 </div>
 <footer>
   <div id="clue" aria-live="polite">左右拖动旋转圣诞树，轻点照片查看回忆</div>
+  <div id="pager" class="pager" hidden>
+    <button id="pageBack" aria-label="上一页">‹</button><span id="pageInfo" aria-live="polite"></span><button id="pageNext" aria-label="下一页">›</button>
+  </div>
   <div id="credit"><svg aria-hidden="true"><use href="#spark"/></svg><span>制作人：<strong>cc</strong>和<strong>codex</strong></span></div>
-  <button class="glass" id="customize"><svg><use href="#photos"/></svg>照片与祝福</button>
+  <button class="glass" id="customize"><svg><use href="#photos"/></svg><span id="accountLabel">登录 / 注册</span></button>
 </footer>
 <aside id="tracking" hidden>
   <video id="live" playsinline muted autoplay></video>
@@ -62,34 +65,49 @@
 <div id="pointer" hidden></div>
 <dialog id="helpDlg" aria-labelledby="helpTitle">
   <div class="line"><h2 id="helpTitle">怎么玩</h2><button class="round" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
-  <p>左右拖动旋转圣诞树。点「散开星尘」展开相册，轻点照片放大。点「照片与祝福」就能换上自己的回忆。</p>
+  <p>左右拖动旋转圣诞树。点「散开星尘」展开相册，轻点照片放大。照片较多时，用底部箭头翻页，树和相册同步切换。用邀请码注册后就能上传自己的回忆。</p>
   <h3>开启手势后</h3>
   <dl><dt>张开手掌</dt><dd>散开星尘，展开相册</dd><dt>握拳</dt><dd>收起照片，重新聚成树</dd><dt>伸出食指</dt><dd>在树前左右移动来旋转，或指向相册里的照片</dd><dt>拇指和食指捏合</dt><dd>打开指向的照片，再捏一次关闭</dd><dt>双手比心</dt><dd>两手食指尖相接，拇指尖相接，点亮祝福</dd></dl>
   <p class="note">摄像头画面只在这台设备上处理。关闭手势即可停止摄像头。所有玩法都可以用触屏或鼠标体验。</p>
 </dialog>
 <dialog id="settings" aria-labelledby="editTitle">
   <div class="line"><h2 id="editTitle">照片与祝福</h2><button class="round" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div id="adminTabs" class="tabs" hidden>
+    <button data-section="photos">照片</button><button data-section="invites">邀请码</button><button data-section="users">用户</button>
+  </div>
+  <div id="manageContent" hidden>
+    <button class="glass" id="generate">生成一次性邀请码</button>
+    <p class="note" id="manageHint"></p>
+    <div id="records"></div>
+  </div>
   <div id="editContent">
-    <div class="line"><h3>树上的照片</h3><small id="count"></small></div>
+    <div class="line"><h3 id="sectionTitle">照片</h3><small id="count"></small></div>
     <div id="strip"></div>
+    <div class="line" id="visibility"><small id="photoStatus"></small><button id="hidePhoto"></button></div>
     <input type="file" id="file" accept="image/*" hidden multiple>
     <div class="line" id="photoBtns"><button id="upload" class="glass"><svg><use href="#plus"/></svg>添加照片</button><button id="remove">移除选中照片</button></div>
     <label for="caption">给这张照片写一句话</label>
     <input type="text" maxlength="66" id="caption" placeholder="记下那一天">
-    <label for="greeting">点亮心愿时的祝福</label>
-    <textarea id="greeting" maxlength="90" rows="3" placeholder="写给特别的人"></textarea>
-    <p id="warning" role="status"></p>
-    <p class="note" id="privacy">请谨慎选择要上传的照片：上传后，你的照片和祝福将被所有访问者看到。添加第一张照片时会换下示例插画。</p>
+    <div id="greetingBox"><label for="greeting">点亮心愿时的祝福</label>
+    <textarea id="greeting" maxlength="90" rows="3" placeholder="写给特别的人"></textarea></div>
+    <p class="note" id="privacy">上传后照片和说明会立即公开，请确认你有权分享。</p>
     <button class="gold" id="save">保存到圣诞树</button>
-    <button class="glass" id="logout" type="button">退出管理员登录</button>
   </div>
+  <div id="managePager" class="pager" hidden><button id="manageBack" aria-label="管理上一页">‹</button><span id="managePage"></span><button id="manageNext" aria-label="管理下一页">›</button></div>
+  <p id="warning" role="status"></p>
+  <button class="glass" id="logout" type="button">退出登录</button>
 </dialog>
 <dialog id="adminDlg" aria-labelledby="adminTitle">
   <div class="line"><h2 id="adminTitle">管理员登录</h2><button class="round" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
-  <p class="note" id="adminNote">只有管理员可以上传、删除和修改照片与祝福。</p>
+  <div class="tabs" id="authTabs">
+    <button data-mode="login">登录</button><button data-mode="register">注册</button><button data-mode="admin">管理员</button>
+  </div>
+  <p class="note" id="adminNote"></p>
   <form id="adminForm">
-    <label for="adminPassword">管理员口令</label>
-    <input type="password" id="adminPassword" maxlength="1024" autocomplete="current-password" placeholder="输入管理员口令">
+    <div id="inviteBox"><label for="inviteCode">一次性邀请码</label><input id="inviteCode" autocomplete="off" maxlength="24" placeholder="粘贴管理员发来的邀请码"></div>
+    <div id="usernameBox"><label for="username">用户名</label><input id="username" autocomplete="username" maxlength="24" placeholder="2–24 位文字、数字、下划线或短横线"></div>
+    <label id="passwordLabel" for="adminPassword">密码</label>
+    <input type="password" id="adminPassword" autocomplete="current-password" required>
     <p id="adminWarning" role="status"></p>
     <button class="gold" id="adminLogin" type="submit">登录</button>
   </form>
@@ -105,9 +123,9 @@
 </dialog>
 <div id="toast" role="status" hidden></div>
 <audio id="soundtrack" src="noel-48.mp3" loop preload="none" playsinline></audio>
-<script src="night.js?v=5"></script><script src="postcards.js?v=5"></script>
-<script src="music.js?v=5"></script><script src="hands.js?v=5"></script>
-<script src="ornaments.js?v=5"></script><script src="fir.js?v=5"></script>
-<script src="scene.js?v=5"></script><script src="api.js?v=5"></script><script src="main.js?v=5"></script>
+<script src="night.js?v=6"></script><script src="postcards.js?v=6"></script>
+<script src="music.js?v=6"></script><script src="hands.js?v=6"></script>
+<script src="ornaments.js?v=6"></script><script src="fir.js?v=6"></script>
+<script src="scene.js?v=6"></script><script src="api.js?v=6"></script><script src="main.js?v=6"></script>
 </body>
 </html>

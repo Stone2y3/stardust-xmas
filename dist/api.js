@@ -50,8 +50,8 @@
     }
   }
 
-  function getAlbum() {
-    return request("/api/photos");
+  function getAlbum(cursor, limit, scope = "published") {
+    return request("/api/photos?" + new URLSearchParams({cursor,limit,scope}));
   }
 
   function login(password) {
@@ -89,28 +89,7 @@
     }
   }
 
-  function dataUrlToBlob(dataUrl) {
-    const comma = dataUrl.indexOf(",");
-    if (comma < 0) throw new AlbumApiError("照片数据无效，请重新选择。", 0, "INVALID_PHOTO");
-    const meta = dataUrl.slice(0, comma);
-    const mimeMatch = /^data:([^;,]+)/i.exec(meta);
-    const binary = atob(dataUrl.slice(comma + 1));
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-    return new Blob([bytes], {
-      type: mimeMatch && mimeMatch[1] ? mimeMatch[1].toLowerCase() : "image/jpeg"
-    });
-  }
-
-  async function uploadPhoto({ id, caption, src, onProgress }) {
-    let blob;
-    try {
-      blob = dataUrlToBlob(src);
-    } catch (error) {
-      throw error instanceof AlbumApiError
-        ? error
-        : new AlbumApiError("照片读取失败，请重新选择。", 0, "INVALID_PHOTO");
-    }
+  async function uploadPhoto({ id, caption, blob, thumbnail, onProgress }) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("POST", "/api/photos");
@@ -134,7 +113,7 @@
           return;
         }
         const error = errorFromResponse(xhr.status, xhr.responseText);
-        if (xhr.status === 401) error.message = "管理员登录已过期，请重新登录。";
+        if (xhr.status === 401) error.message = "登录已过期，请重新登录。";
         reject(error);
       };
       xhr.onerror = () => {
@@ -147,6 +126,7 @@
       form.append("id", id);
       form.append("caption", caption);
       form.append("photo", blob, "photo.jpg");
+      form.append("thumbnail", thumbnail, "thumb.jpg");
       xhr.send(form);
     });
   }
@@ -155,6 +135,13 @@
     getAlbum,
     login,
     logout,
+    authenticate: (register, data) => request(register ? "/api/auth/register" : "/api/auth/login",
+      { method: "POST", body: JSON.stringify(data) }),
+    logoutUser: () => request("/api/auth/logout", { method: "POST" }),
+    list: (kind, cursor, limit) => request("/api/admin/" + kind + "?" + new URLSearchParams({cursor,limit})),
+    invite: () => request("/api/admin/invites", { method: "POST" }),
+    moderate: (kind, id, data) => request("/api/admin/" + kind + "/" + encodeURIComponent(id),
+      { method: "PUT", body: JSON.stringify(data) }),
     updatePhoto,
     deletePhoto,
     updateGreeting,
